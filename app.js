@@ -83,7 +83,10 @@ async function load() {
   }
   state.data = d;
   state.imgs = d.images || d; // wallpapers.json is array, live_index.json is object
-  state.cats = [...new Set(state.imgs.map(i => i.category))].map((id, i) => ({id, name: id.charAt(0).toUpperCase() + id.slice(1), count: state.imgs.filter(x => x.category === id).length}));
+  state.cats = [...new Set(state.imgs.map(i => i.category))].map((id, i) => {
+    const catImgs = state.imgs.filter(x => x.category === id);
+    return {id, name: id.charAt(0).toUpperCase() + id.slice(1), count: catImgs.length, thumb: catImgs[0] ? catImgs[0].thumb_url : ""};
+  });
   state.catById = {}; state.cats.forEach(c => (state.catById[c.id] = c));
   state.hero = [...state.imgs].sort(() => 0.5 - Math.random()).slice(0, 6);
 
@@ -259,8 +262,8 @@ function renderModalImage(dir) {
     // coverflow peeks show the actual previous / next images of THIS list (fogged by CSS)
     const L = state.modalList, n = L.length;
     if (n > 1) {
-      $("peekPrev").src = L[(state.modalIndex - 1 + n) % n].thumb;
-      $("peekNext").src = L[(state.modalIndex + 1) % n].thumb;
+      $("peekPrev").src = L[(state.modalIndex - 1 + n) % n].thumb_url;
+      $("peekNext").src = L[(state.modalIndex + 1) % n].thumb_url;
     }
     $("modalSpinner").style.display = "block";
     im.onload = () => {
