@@ -1,0 +1,49 @@
+name: Build Manifest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/wallpapers/**'
+      - 'assets/display/**'
+      - 'wallpapers.json'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    permissions:
+      contents: write
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          token: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install Pillow
+        run: |
+          python -m pip install --upgrade pip
+          pip install Pillow
+      
+      - name: Build Manifest
+        run: python scripts/build_manifest.py
+      
+      - name: Commit Changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          if [ -n "$(git status --porcelain)" ]; then
+            git add wallpapers.json
+            git commit -m "🤖 Update wallpapers.json manifest"
+            git push
+          else
+            echo "No changes to commit"
+          fi
