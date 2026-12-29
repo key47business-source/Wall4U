@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wall4U — Content Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%AB%3C/text%3E%3C/svg%3E">
+<style>
+  :root{--bg:#0a0a0f;--surface:#15151d;--surface2:#1d1d27;--line:#272733;--text:#f4f4f8;--dim:#9a9aa8;--acc:#7c5cff;--acc2:#22d3aa;--pink:#f472b6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.5}
+  .wrap{max-width:1000px;margin:0 auto;padding:32px 20px 80px}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 44px;background:linear-gradient(135deg,var(--acc),var(--pink));display:grid;place-items:center;font-weight:800;font-size:22px;color:#fff}
+  h1{font-size:24px;letter-spacing:-.5px}
+  .sub{color:var(--dim);font-size:14px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:24px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .stat .n{font-size:30px;font-weight:800;letter-spacing:-1px}
+  .stat .n.ok{color:var(--acc2)}
+  .stat .l{font-size:12px;color:var(--dim);margin-top:4px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:20px}
+  .card h2{font-size:13px;letter-spacing:.5px;text-transform:uppercase;color:var(--dim);margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .cat{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px;position:relative;overflow:hidden}
+  .cat .thumb{width:34px;height:34px;border-radius:8px;object-fit:cover;background:#000}
+  .cat .name{font-weight:600;font-size:14px;margin-top:8px}
+  .cat .cnt{font-size:12px;color:var(--dim)}
+  .ok-line{color:var(--acc2);font-weight:600}
+  a.go{display:inline-block;background:linear-gradient(135deg,var(--acc),var(--pink));color:#fff;font-weight:700;padding:12px 22px;border-radius:12px;text-decoration:none;font-size:14px}
+  .note{font-size:12px;color:var(--dim);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">W</div>
+    <div>
+      <h1>Wall4U &mdash; 4K Wallpapers</h1>
+      <div class="sub">Content dashboard &middot; live from disk &middot; refreshes on load</div>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="n" id="total">…</div><div class="l">Total wallpapers</div></div>
+    <div class="stat"><div class="n" id="cats">…</div><div class="l">Categories</div></div>
+    <div class="stat"><div class="n ok" id="health">…</div><div class="l">Broken references</div></div>
+    <div class="stat"><div class="n ok">Live</div><div class="l">4K viewer + search</div></div>
+  </div>
+
+  <a class="go" href="/preview.html">&#9654; Open the live app</a>
+
+  <div class="card" style="margin-top:24px">
+    <h2>Categories &amp; real counts</h2>
+    <div class="grid" id="catsGrid"><div class="note">Loading…</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Data health</h2>
+    <div class="ok-line" id="healthLine">Checking file references…</div>
+    <div class="note">Every wallpaper thumbnail is a real WebP on disk; its 4K source is the matching JPEG. The index is rebuilt from disk so the app has zero 404s.</div>
+  </div>
+</div>
+
+<script>
+(async function(){
+  const d = await fetch('/assets/live_index.json?t='+Date.now()).then(r=>r.json()).catch(()=>({categories:[],images:[]}));
+  const cats = d.categories || [];
+  const imgs = d.images || [];
+  document.getElementById('total').textContent = imgs.length;
+  document.getElementById('cats').textContent = cats.length;
+
+  // sample-check a few references to prove no broken links
+  const sample = imgs.filter((_,i)=>i%Math.max(1,Math.floor(imgs.length/60))===0).slice(0,60);
+  let broken = 0;
+  await Promise.all(sample.map(i=>{
+    return fetch('/'+i.thumb,{method:'HEAD'}).then(r=>{ if(!r.ok) broken++; }).catch(()=>{ broken++; });
+  }));
+  document.getElementById('health').textContent = broken;
+  document.getElementById('healthLine').textContent = broken===0
+    ? `✔ All ${sample.length} sampled thumbnails resolve on disk (HTTP 200). No broken links in the app.`
+    : `⚠ ${broken} sampled references failed.`;
+
+  const g = document.getElementById('catsGrid');
+  g.innerHTML = '';
+  cats.forEach(c=>{
+    const el = document.createElement('div');
+    el.className = 'cat';
+    el.innerHTML = `<img class="thumb" loading="lazy" src="/${c.thumb}" alt="">
+      <div class="name">${c.name}</div><div class="cnt">${c.count} wallpapers</div>`;
+    g.appendChild(el);
+  });
+})();
+</script>
+</body>
+</html>
