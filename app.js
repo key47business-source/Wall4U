@@ -75,23 +75,13 @@ async function load() {
   $("homeLoader").classList.remove("hidden");
   let d;
   const CDN_BASE = "https://cdn.jsdelivr.net/gh/key47business-source/Wall4U@main";
-  const IS_LOCAL = ["localhost", "127.0.0.1", ""].includes(location.hostname) && location.protocol.startsWith("http");
   try {
-    if (IS_LOCAL) {
-      // Localhost preview: serve organized local data/images instantly while CDN upload runs
-      d = await (await fetch("./wallpapers.json?t=" + Date.now())).json();
-      const arr = d.images || d;
-      arr.forEach(i => {
-        if (i.thumb_url) i.thumb_url = i.thumb_url.replace(CDN_BASE, ".");
-        if (i.full_url) i.full_url = i.full_url.replace(CDN_BASE, ".");
-      });
-    } else {
-      d = await (await fetch(CDN_BASE + "/wallpapers.json?t=" + Date.now())).json();
-    }
+    // CDN first everywhere (localhost preview tests the real production CDN)
+    d = await (await fetch(CDN_BASE + "/wallpapers.json?t=" + Date.now())).json();
   } catch (e) {
-    // Fallback to local live_index.json for dev/testing
+    // Fallback to local wallpapers.json for offline dev/testing
     try {
-      d = await (await fetch("/assets/live_index.json?t=" + Date.now())).json();
+      d = await (await fetch("./wallpapers.json?t=" + Date.now())).json();
     } catch (e2) {
       $("homeLoader").textContent = "Could not load wallpapers. Check CDN URL.";
       return;
