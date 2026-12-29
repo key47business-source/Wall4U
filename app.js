@@ -74,12 +74,28 @@ function colorMatches(hex, word) {
 async function load() {
   $("homeLoader").classList.remove("hidden");
   let d;
+  const CDN_BASE = "https://cdn.jsdelivr.net/gh/key47business-source/Wall4U@main";
+  const IS_LOCAL = ["localhost", "127.0.0.1", ""].includes(location.hostname) && location.protocol.startsWith("http");
   try {
-    // GitHub Pages CDN URL - permanently accessible
-    d = await (await fetch("https://cdn.jsdelivr.net/gh/key47business-source/Wall4U@main/wallpapers.json?t=" + Date.now())).json();
+    if (IS_LOCAL) {
+      // Localhost preview: serve organized local data/images instantly while CDN upload runs
+      d = await (await fetch("./wallpapers.json?t=" + Date.now())).json();
+      const arr = d.images || d;
+      arr.forEach(i => {
+        if (i.thumb_url) i.thumb_url = i.thumb_url.replace(CDN_BASE, ".");
+        if (i.full_url) i.full_url = i.full_url.replace(CDN_BASE, ".");
+      });
+    } else {
+      d = await (await fetch(CDN_BASE + "/wallpapers.json?t=" + Date.now())).json();
+    }
   } catch (e) {
-    $("homeLoader").textContent = "Could not load wallpapers. Check CDN URL.";
-    return;
+    // Fallback to local live_index.json for dev/testing
+    try {
+      d = await (await fetch("/assets/live_index.json?t=" + Date.now())).json();
+    } catch (e2) {
+      $("homeLoader").textContent = "Could not load wallpapers. Check CDN URL.";
+      return;
+    }
   }
   state.data = d;
   state.imgs = d.images || d; // wallpapers.json is array, live_index.json is object

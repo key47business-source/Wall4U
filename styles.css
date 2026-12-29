@@ -1,4 +1,4 @@
-/* Wall4U 4K â€” self-contained design system (matches the redesign prototype, no CDN) */
+/* Wall4U 4K — self-contained design system (matches the redesign prototype, no CDN) */
 :root{
   --bg:#0f1115; --surface:#1a1d24; --surface2:#242833;
   --line:rgba(255,255,255,.08); --text:#f5f6f8; --dim:#9aa0aa;
