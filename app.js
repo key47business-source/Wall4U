@@ -70,6 +70,20 @@ function colorMatches(hex, word) {
   }
 }
 
+// ---------- session shuffle (fresh mix on every open, stable within the session) ----------
+let _shuffleSeed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+function _rand() {
+  _shuffleSeed |= 0; _shuffleSeed = (_shuffleSeed + 0x6D2B79F5) | 0;
+  let t = Math.imul(_shuffleSeed ^ (_shuffleSeed >>> 15), 1 | _shuffleSeed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function shuffleArr(a) {
+  const x = [...a];
+  for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(_rand() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; }
+  return x;
+}
+
 // ---------- data load ----------
 async function load() {
   $("homeLoader").classList.remove("hidden");
@@ -89,12 +103,18 @@ async function load() {
   }
   state.data = d;
   state.imgs = d.images || d; // wallpapers.json is array, live_index.json is object
+  // de-duplicate by id, then shuffle everything for this session:
+  // category order, hero picks and in-category order all come from this shuffled list,
+  // so every app open shows a fresh arrangement without changing mid-session.
+  const seenIds = new Set();
+  state.imgs = shuffleArr(state.imgs.filter(i => i && i.id && !seenIds.has(i.id) && seenIds.add(i.id)));
+  state.catShuffle = {};
   state.cats = [...new Set(state.imgs.map(i => i.category))].map((id, i) => {
     const catImgs = state.imgs.filter(x => x.category === id);
     return {id, name: id.charAt(0).toUpperCase() + id.slice(1), count: catImgs.length, thumb: catImgs.length ? catImgs[Math.floor(Math.random() * catImgs.length)].thumb_url : ""};
   });
   state.catById = {}; state.cats.forEach(c => (state.catById[c.id] = c));
-  state.hero = [...state.imgs].sort(() => 0.5 - Math.random()).slice(0, 6);
+  state.hero = state.imgs.slice(0, 6);
 
   $("homeLoader").classList.add("hidden");
   $("appInfo").textContent = `${state.imgs.length} wallpapers across ${state.cats.length} categories, served via jsDelivr CDN.`;
@@ -206,7 +226,7 @@ function runSearch(raw) {
     return;
   }
   renderCats(q); // keep a live category-name filter too
-  const res = searchImages(q).sort((a, b) => b.favorites - a.favorites).slice(0, 48);
+  const res = shuffleArr(searchImages(q)).slice(0, 48);
   $("browseSection").classList.toggle("hidden", res.length > 0);
   $("resultsSection").classList.remove("hidden");
   $("emptyResults").classList.toggle("hidden", res.length > 0);
@@ -220,7 +240,9 @@ function runSearch(raw) {
 function openCategory(id) {
   const cat = state.catById[id];
   if (!cat) return;
-  const imgs = state.imgs.filter(i => i.category === id).sort((a, b) => b.favorites - a.favorites);
+  if (!state.catShuffle) state.catShuffle = {};
+  if (!state.catShuffle[id]) state.catShuffle[id] = shuffleArr(state.imgs.filter(i => i.category === id));
+  const imgs = state.catShuffle[id];
   $("detailCategoryTitle").textContent = cat.name;
   $("detailCategoryCount").textContent = `${cat.count} wallpapers • 4K UHD`;
   const g = $("catGrid");
