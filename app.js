@@ -91,7 +91,7 @@ async function load() {
   state.imgs = d.images || d; // wallpapers.json is array, live_index.json is object
   state.cats = [...new Set(state.imgs.map(i => i.category))].map((id, i) => {
     const catImgs = state.imgs.filter(x => x.category === id);
-    return {id, name: id.charAt(0).toUpperCase() + id.slice(1), count: catImgs.length, thumb: catImgs[0] ? catImgs[0].thumb_url : ""};
+    return {id, name: id.charAt(0).toUpperCase() + id.slice(1), count: catImgs.length, thumb: catImgs.length ? catImgs[Math.floor(Math.random() * catImgs.length)].thumb_url : ""};
   });
   state.catById = {}; state.cats.forEach(c => (state.catById[c.id] = c));
   state.hero = [...state.imgs].sort(() => 0.5 - Math.random()).slice(0, 6);
@@ -292,7 +292,7 @@ function applyFitMode(im) {
   // Wide/landscape pictures: show the COMPLETE image, minimized (fit) - the phone frame
   // shrinks to hug the picture's own shape, with the blurred copy behind it.
   // Tall/phone pictures: fill the whole tall phone frame (fill / cover crop).
-  const frameAspect = 9 / 19.2;
+  const frameAspect = 9 / 16;
   const aspect = im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 1;
   const mode = state.fitMode || (aspect > frameAspect * 1.05 ? "fit" : "fill");
   const fit = mode === "fit";
