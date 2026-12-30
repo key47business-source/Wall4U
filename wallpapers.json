@@ -1727,6 +1727,17 @@
     ]
   },
   {
+    "id": "abstract_test_wall",
+    "title": "test_wall",
+    "category": "abstract",
+    "thumb_url": "https://cdn.jsdelivr.net/gh/key47business-source/Wall4U@main/assets/display/abstract/test_wall.webp",
+    "full_url": "https://cdn.jsdelivr.net/gh/key47business-source/Wall4U@main/assets/wallpapers/abstract/test_wall.webp",
+    "colors": [],
+    "tags": [
+      "abstract"
+    ]
+  },
+  {
     "id": "abstract_white_flowing-fabric_abstract_0050",
     "title": "white_flowing-fabric_abstract_0050",
     "category": "abstract",
