@@ -137,7 +137,7 @@ body{
 .peek:hover{opacity:1;filter:blur(1px) brightness(.8)}
 .peek.hidden-peek{display:none}
 /* phone-shaped wallpaper frame: the image is cover-cropped like a real phone wallpaper */
-.phone-frame{position:relative;height:100%;max-height:100%;aspect-ratio:9/19.2;max-width:min(92vw,420px);border-radius:34px;overflow:hidden;background:#000;
+.phone-frame{position:relative;height:100%;max-height:100%;aspect-ratio:9/16;max-width:min(96vw,480px);border-radius:34px;overflow:hidden;background:#000;
   border:3px solid rgba(255,255,255,.22);box-shadow:0 24px 70px rgba(0,0,0,.75),inset 0 0 0 2px rgba(0,0,0,.6);
   transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .45s}
 .phone-frame.slide-out-l{transform:translateX(-46px) rotateY(-14deg) scale(.96);opacity:0}
