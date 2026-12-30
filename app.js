@@ -305,7 +305,7 @@ function applyFitMode(im) {
   const sw = Math.max(200, stage.clientWidth - 110), sh = Math.max(200, stage.clientHeight - 8);
   let w, h;
   if (fit) {
-    w = Math.min(sw, sh * aspect, 620); h = w / aspect;
+    w = Math.min(sw, sh * aspect); h = w / aspect;
     if (h > sh) { h = sh; w = h * aspect; }
   } else {
     h = Math.min(sh, sw / frameAspect); w = h * frameAspect;
