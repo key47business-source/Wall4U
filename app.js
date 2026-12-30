@@ -23,6 +23,19 @@ const state = {
   modalList: [], // the exact list the operator tapped from (category / search / hero)
   modalIndex: 0,
   fitMode: null, // null = auto per image; "fit" (full image) or "fill" (cover crop)
+  favs: new Set(JSON.parse(localStorage.getItem("wall4u_favs") || "[]")),
+  settings: Object.assign({ theme: "dark", accent: "emerald", density: "cozy", hq: "hq" },
+    JSON.parse(localStorage.getItem("wall4u_settings") || "{}")),
+  adjust: { on: false, x: 0, y: 0, s: 1, bright: 100, contrast: 100, sat: 100 },
+  parallax: false,
+  zoom: { x: 0, y: 0, s: 1, baseW: 0, baseH: 0 },
+};
+
+// image fallback: thumbnail 403/404 -> full-size URL -> cache-busted retry (kills black cards)
+window.imgErr = function (el) {
+  const full = el.dataset.full;
+  if (full && el.src !== full) { el.src = full; return; }
+  if (!el.dataset.retried) { el.dataset.retried = "1"; el.src = el.src.split("?")[0] + "?t=" + Date.now(); }
 };
 
 // ---------- helpers ----------
@@ -111,7 +124,11 @@ async function load() {
   state.catShuffle = {};
   state.cats = [...new Set(state.imgs.map(i => i.category))].map((id, i) => {
     const catImgs = state.imgs.filter(x => x.category === id);
-    return {id, name: id.charAt(0).toUpperCase() + id.slice(1), count: catImgs.length, thumb: catImgs.length ? catImgs[Math.floor(Math.random() * catImgs.length)].thumb_url : ""};
+    const cover = catImgs.length ? catImgs[Math.floor(Math.random() * catImgs.length)] : null;
+    // menu covers: highest quality (full-size) by default, thumbnails only in "fast" mode
+    return {id, name: id.charAt(0).toUpperCase() + id.slice(1), count: catImgs.length,
+      thumb: cover ? (state.settings.hq === "fast" ? cover.thumb_url : cover.full_url) : "",
+      thumbFull: cover ? cover.full_url : ""};
   });
   state.catById = {}; state.cats.forEach(c => (state.catById[c.id] = c));
   state.hero = state.imgs.slice(0, 6);
@@ -129,7 +146,7 @@ function renderHero() {
   const track = $("sliderTrack"), dots = $("sliderDots");
   track.innerHTML = state.hero.map(img => `
     <div class="slide">
-      <img src="${esc(img.thumb_url)}" alt="${esc(img.title)}" loading="lazy">
+      <img src="${esc(img.thumb_url)}" data-full="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy">
       <div class="scrim"></div>
       <div class="content">
         <span class="hero-badge"><span class="gdot"></span>Random Pick • ${esc(resLabel(img))}</span>
@@ -153,13 +170,14 @@ function startAuto() {
 }
 
 
-// swipe
+// swipe (scoped to the hero slider only)
 (function swipe() {
-  let sx = 0, ex = 0;
+  let sx = 0;
   const vp = () => $("heroSlider");
-  document.addEventListener("touchstart", e => { if (vp()) sx = e.changedTouches[0].screenX; }, { passive: true });
+  document.addEventListener("touchstart", e => { const v = vp(); if (v && v.contains(e.target)) sx = e.changedTouches[0].screenX; }, { passive: true });
   document.addEventListener("touchend", e => {
-    ex = e.changedTouches[0].screenX; const diff = sx - ex;
+    const v = vp(); if (!v || !v.contains(e.target)) return;
+    const diff = sx - e.changedTouches[0].screenX;
     if (Math.abs(diff) > 40) goToSlide(state.slide + (diff > 0 ? 1 : -1));
   }, { passive: true });
 })();
@@ -167,7 +185,7 @@ function startAuto() {
 // ---------- category cards ----------
 function wpCard(img, extra = "") {
   return `<button class="wp-card ${extra}" data-open="${img.id}">
-    <img src="${esc(img.thumb_url)}" alt="${esc(img.title)}" loading="lazy">
+    <img src="${esc(img.thumb_url)}" data-full="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy">
     <div class="scrim"></div>
     <span class="res">${esc(resLabel(img))}</span>
     <span class="cap">${esc(img.title)}</span>
@@ -188,7 +206,7 @@ function renderCats(filterText = "") {
   const grid = $("categoriesGrid");
   grid.innerHTML = filtered.map(c => `
     <button class="cat-card" data-cat="${c.id}">
-      <img src="${esc(c.thumb)}" alt="${esc(c.name)}" loading="lazy">
+      <img src="${esc(c.thumb)}" data-full="${esc(c.thumbFull || c.thumb)}" onerror="imgErr(this)" alt="${esc(c.name)}" loading="lazy">
       <div class="scrim"></div>
       <div class="txt"><h3>${esc(c.name)}</h3><p>${c.count} wallpapers • 4K</p></div>
     </button>`).join("");
@@ -283,7 +301,9 @@ function renderModalImage(dir) {
   state.current = img;
   const frame = $("phoneFrame"), im = $("modalImage");
   const apply = () => {
-    state.fitMode = null; // auto-fit per image (reset on every navigation)
+    state.fitMode = null; // auto per image (reset on every navigation)
+    resetAdjust(); setParallax(false); updateFavBtn();
+    const hint = $("tapHint"); if (hint) hint.style.opacity = "1";
     im.classList.remove("loaded", "fit");
     const blur = $("modalBlur");
     blur.src = img.thumb_url; blur.classList.add("on", "loaded"); // blurred backdrop = filled space, never weird empty bars
@@ -311,20 +331,19 @@ function renderModalImage(dir) {
   } else apply();
 }
 function applyFitMode(im) {
-  // Wide/landscape pictures: show the COMPLETE image, minimized (fit) - the phone frame
-  // shrinks to hug the picture's own shape, with the blurred copy behind it.
-  // Tall/phone pictures: fill the whole tall phone frame (fill / cover crop).
+  // Default: FILL — every picture fills the tall phone frame big and edge-to-edge,
+  // exactly like a real installed wallpaper. "Fit" (toggle) shows the complete image.
   const frameAspect = 9 / 16;
   const aspect = im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 1;
-  const mode = state.fitMode || (aspect > frameAspect * 1.05 ? "fit" : "fill");
+  const mode = state.fitMode || "fill";
   const fit = mode === "fit";
   im.classList.toggle("fit", fit);
   $("phoneFrame").classList.toggle("fit-frame", fit);
-  $("modalBlur").classList.remove("on"); // frame now hugs the image - no bars to fill, keep it crisp
-  $("fitLabel").textContent = fit ? "Fit" : "Fill";
-  // size the frame in px so a fitted landscape image is large, not a thin strip
+  $("modalBlur").classList.remove("on");
+  ["fitLabel", "fitLabel2"].forEach(id => { const e = $(id); if (e) e.textContent = fit ? "Fit" : "Fill"; });
+  // size the frame in px — use (almost) the whole stage so the preview is as large as the screen allows
   const stage = $("modalStage"), frame = $("phoneFrame");
-  const sw = Math.max(200, stage.clientWidth - 110), sh = Math.max(200, stage.clientHeight - 8);
+  const sw = Math.max(220, stage.clientWidth - 28), sh = Math.max(220, stage.clientHeight - 8);
   let w, h;
   if (fit) {
     w = Math.min(sw, sh * aspect); h = w / aspect;
@@ -350,6 +369,7 @@ function modalStep(step) {
   renderModalImage(step);
 }
 function closePreview() {
+  closeSheet(); closeZoom(); resetAdjust(); setParallax(false);
   $("previewModal").classList.remove("open");
   $("modalImage").removeAttribute("src");
   document.body.style.overflow = "";
@@ -400,11 +420,9 @@ function closeDrawer() { $("drawerBackdrop").classList.remove("open"); $("sideDr
 
 // ---------- theme ----------
 function toggleTheme() {
-  const root = document.documentElement;
-  const light = root.classList.toggle("light");
-  root.classList.toggle("dark", !light);
-  $("iconSun").style.display = light ? "block" : "none";
-  $("iconMoon").style.display = light ? "none" : "block";
+  const light = state.settings.theme !== "light";
+  state.settings.theme = light ? "light" : "dark";
+  saveSettings(); applySettings();
   showToast(light ? "Light mode" : "Dark mode");
 }
 
@@ -416,6 +434,214 @@ function showToast(msg) {
   t.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+}
+
+// ---------- adjust mode (drag to pan, pinch/scroll/buttons to zoom, sliders) ----------
+function applyAdjust() {
+  const a = state.adjust, wrap = $("imgWrap"), im = $("modalImage");
+  if (!wrap || !im) return;
+  wrap.style.transform = `translate(${a.x}px, ${a.y}px) scale(${a.s})`;
+  im.style.filter = `brightness(${a.bright}%) contrast(${a.contrast}%) saturate(${a.sat}%)`;
+  const lbl = $("adjScaleLabel"); if (lbl) lbl.textContent = Math.round(a.s * 100) + "%";
+}
+function resetAdjust() {
+  state.adjust = { on: false, x: 0, y: 0, s: 1, bright: 100, contrast: 100, sat: 100 };
+  const bar = $("adjustBar"); if (bar) bar.classList.add("hidden");
+  const fr = $("phoneFrame"); if (fr) fr.classList.remove("adjusting");
+  ["adjBright", "adjContrast", "adjSat"].forEach(id => { const e = $(id); if (e) e.value = 100; });
+  applyAdjust();
+}
+function setAdjust(on) {
+  state.adjust.on = on;
+  $("adjustBar").classList.toggle("hidden", !on);
+  $("phoneFrame").classList.toggle("adjusting", on);
+  const hint = $("tapHint"); if (hint) hint.style.opacity = on ? "0" : "1";
+}
+function clampAdjust() {
+  const a = state.adjust;
+  a.s = Math.max(1, Math.min(4, a.s));
+  if (a.s === 1) { a.x = 0; a.y = 0; }
+}
+
+// ---------- favorites ----------
+function saveFavs() { localStorage.setItem("wall4u_favs", JSON.stringify([...state.favs])); const c = $("favCount"); if (c) c.textContent = state.favs.size; }
+function updateFavBtn() {
+  const b = $("favBtn"); if (!b || !state.current) return;
+  b.classList.toggle("faved", state.favs.has(state.current.id));
+}
+function toggleFav() {
+  if (!state.current) return;
+  const id = state.current.id;
+  if (state.favs.has(id)) { state.favs.delete(id); showToast("Removed from Favorites"); }
+  else { state.favs.add(id); showToast("Added to Favorites"); }
+  saveFavs(); updateFavBtn();
+}
+function openFavorites() {
+  closeDrawer();
+  const imgs = state.imgs.filter(i => state.favs.has(i.id));
+  $("detailCategoryTitle").textContent = "Favorites";
+  $("detailCategoryCount").textContent = `${imgs.length} saved wallpapers`;
+  const g = $("catGrid");
+  g.innerHTML = imgs.length ? imgs.map(img => wpCard(img)).join("") : `<p class="set-note" style="grid-column:1/-1">No favorites yet — open any wallpaper and tap the heart.</p>`;
+  bindCards(g, imgs);
+  $("homeView").classList.add("hidden");
+  $("categoryView").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+}
+
+// ---------- 3D parallax ----------
+function setParallax(on) {
+  state.parallax = on;
+  const fr = $("phoneFrame");
+  fr.classList.toggle("parallax-on", on);
+  const st = $("parallaxState"); if (st) st.textContent = on ? "On" : "Off";
+  if (!on) { fr.style.transform = ""; applyAdjust(); }
+  else { state.adjust.s = Math.max(state.adjust.s, 1.12); applyAdjust(); showToast("3D Parallax on — move your device / mouse over the image"); }
+}
+function parallaxTilt(dx, dy) {
+  if (!state.parallax) return;
+  $("phoneFrame").style.transform = `perspective(900px) rotateY(${dx * 7}deg) rotateX(${-dy * 7}deg)`;
+}
+
+// ---------- full-size zoom view ----------
+function openZoom() {
+  const img = state.current; if (!img) return;
+  closeSheet();
+  const zv = $("zoomView"), zi = $("zoomImage"), zs = $("zoomStage");
+  $("zoomTitle").textContent = img.title;
+  state.zoom = { x: 0, y: 0, s: 1, baseW: 0, baseH: 0 };
+  zi.onerror = () => { zi.onerror = null; zi.src = img.thumb_url; };
+  zi.onload = () => {
+    const sw = zs.clientWidth, sh = zs.clientHeight;
+    const sc = Math.min(sw / zi.naturalWidth, sh / zi.naturalHeight);
+    state.zoom.baseW = zi.naturalWidth * sc; state.zoom.baseH = zi.naturalHeight * sc;
+    applyZoom();
+  };
+  zi.src = img.full_url;
+  zv.classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+function applyZoom() {
+  const z = state.zoom, zi = $("zoomImage");
+  zi.style.width = z.baseW + "px"; zi.style.height = z.baseH + "px";
+  zi.style.transform = `translate(-50%, -50%) translate(${z.x}px, ${z.y}px) scale(${z.s})`;
+}
+function closeZoom() { $("zoomView").classList.remove("open"); }
+
+// ---------- action sheet ----------
+function openSheet() { $("sheetBackdrop").classList.add("open"); $("actionSheet").classList.add("open"); }
+function closeSheet() { $("sheetBackdrop").classList.remove("open"); $("actionSheet").classList.remove("open"); }
+async function setWallpaperMode(mode) {
+  const img = state.current; if (!img) return;
+  closeSheet();
+  // native bridge (Android app shell) if present
+  const bridge = window.Wall4UWallpaper || window.AndroidWallpaper || (window.Android && window.Android.setWallpaper ? window.Android : null);
+  if (bridge && typeof bridge.setWallpaper === "function") {
+    try { bridge.setWallpaper(img.full_url, mode); showToast("Setting wallpaper…"); return; } catch (e) { /* fall through */ }
+  }
+  // web: download the full-size file, then guide the user (browsers cannot set a system wallpaper)
+  await download();
+  const label = mode === "home" ? "home screen" : mode === "lock" ? "lock screen" : "both home & lock screens";
+  setTimeout(() => showToast(`Saved — open it from your gallery/downloads and choose "Set as wallpaper" for ${label}`), 900);
+}
+function sheetAction(act) {
+  switch (act) {
+    case "parallax": setParallax(!state.parallax); break;
+    case "set-home": setWallpaperMode("home"); break;
+    case "set-lock": setWallpaperMode("lock"); break;
+    case "set-both": setWallpaperMode("both"); break;
+    case "adjust": closeSheet(); setAdjust(true); showToast("Adjust: drag to pan, pinch to zoom"); break;
+    case "zoom": openZoom(); break;
+    case "save": closeSheet(); download(); break;
+    case "share": closeSheet(); shareCurrent(); break;
+  }
+}
+
+// ---------- settings ----------
+const ACCENTS = {
+  emerald: ["#34d399", "#10b981"], violet: ["#a78bfa", "#8b5cf6"], blue: ["#60a5fa", "#3b82f6"],
+  rose: ["#fb7185", "#f43f5e"], amber: ["#fbbf24", "#f59e0b"], cyan: ["#22d3ee", "#06b6d4"],
+};
+function saveSettings() { localStorage.setItem("wall4u_settings", JSON.stringify(state.settings)); }
+function applySettings() {
+  const s = state.settings, root = document.documentElement;
+  root.dataset.theme = s.theme;
+  const light = s.theme === "light";
+  root.classList.toggle("light", light); root.classList.toggle("dark", !light);
+  const sun = $("iconSun"), moon = $("iconMoon");
+  if (sun) sun.style.display = light ? "block" : "none";
+  if (moon) moon.style.display = light ? "none" : "block";
+  const [a1, a2] = ACCENTS[s.accent] || ACCENTS.emerald;
+  root.style.setProperty("--emerald", a1); root.style.setProperty("--emerald-600", a2);
+  document.body.classList.toggle("compact", s.density === "compact");
+  document.querySelectorAll("#themeSwatches button").forEach(b => b.classList.toggle("on", b.dataset.themeVal === s.theme));
+  document.querySelectorAll("#accentSwatches button").forEach(b => b.classList.toggle("on", b.dataset.accent === s.accent));
+  document.querySelectorAll("#densitySeg button").forEach(b => b.classList.toggle("on", b.dataset.density === s.density));
+  document.querySelectorAll("#hqSeg button").forEach(b => b.classList.toggle("on", b.dataset.hq === s.hq));
+}
+function updateSetting(key, val, msg) {
+  const rerender = key === "hq" && state.imgs.length;
+  state.settings[key] = val; saveSettings(); applySettings();
+  if (rerender) { // rebuild category covers at the chosen quality
+    state.cats.forEach(c => {
+      const pool = state.imgs.filter(x => x.category === c.id);
+      const cover = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+      c.thumb = cover ? (val === "fast" ? cover.thumb_url : cover.full_url) : "";
+      c.thumbFull = cover ? cover.full_url : "";
+    });
+    renderCats($("searchInput") ? $("searchInput").value : "");
+  }
+  showToast(msg || "Settings saved");
+}
+function openSettings() { closeDrawer(); $("sheetBackdrop").classList.add("open"); $("settingsPanel").classList.add("open"); }
+function closeSettings() { $("settingsPanel").classList.remove("open"); if (!$("actionSheet").classList.contains("open")) $("sheetBackdrop").classList.remove("open"); }
+
+// ---------- pointer pan / pinch (shared by preview frame + zoom stage) ----------
+function attachPanZoom(el, getState, apply, opts = {}) {
+  const pointers = new Map();
+  let lastDist = 0, moved = 0, downAt = 0;
+  el.addEventListener("pointerdown", e => {
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer — ignore */ }
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    moved = 0; downAt = Date.now();
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      lastDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  el.addEventListener("pointermove", e => {
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const st = getState();
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastDist > 0) { st.s *= d / lastDist; }
+      lastDist = d; moved = 99;
+    } else if (pointers.size === 1) {
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (opts.canPan(st)) { st.x += dx; st.y += dy; }
+    }
+    if (opts.clamp) opts.clamp(st);
+    apply();
+  });
+  const end = e => {
+    const wasTap = pointers.size === 1 && moved < 8 && Date.now() - downAt < 350;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastDist = 0;
+    if (wasTap && opts.onTap) opts.onTap();
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", e => pointers.delete(e.pointerId));
+  el.addEventListener("wheel", e => {
+    e.preventDefault();
+    const st = getState();
+    st.s *= e.deltaY < 0 ? 1.12 : 0.89;
+    if (opts.clamp) opts.clamp(st);
+    apply();
+  }, { passive: false });
 }
 
 // ---------- wiring ----------
@@ -433,6 +659,56 @@ function wire() {
   $("previewModal").addEventListener("click", e => { if (e.target === $("previewModal")) closePreview(); });
   $("downloadBtn").addEventListener("click", download);
   $("shareBtn").addEventListener("click", shareCurrent);
+  $("favBtn").addEventListener("click", toggleFav);
+  $("moreBtn").addEventListener("click", openSheet);
+  $("sheetBackdrop").addEventListener("click", () => { closeSheet(); closeSettings(); });
+  document.querySelectorAll("#actionSheet [data-act]").forEach(b => b.addEventListener("click", () => sheetAction(b.dataset.act)));
+  $("drawerFavs").addEventListener("click", openFavorites);
+  $("drawerSettings").addEventListener("click", openSettings);
+  $("closeSettings").addEventListener("click", closeSettings);
+  document.querySelectorAll("#themeSwatches button").forEach(b => b.addEventListener("click", () => updateSetting("theme", b.dataset.themeVal, "Theme: " + b.textContent.trim())));
+  document.querySelectorAll("#accentSwatches button").forEach(b => b.addEventListener("click", () => updateSetting("accent", b.dataset.accent, "Accent: " + b.textContent.trim())));
+  document.querySelectorAll("#densitySeg button").forEach(b => b.addEventListener("click", () => updateSetting("density", b.dataset.density, "Design updated")));
+  document.querySelectorAll("#hqSeg button").forEach(b => b.addEventListener("click", () => updateSetting("hq", b.dataset.hq, b.dataset.hq === "hq" ? "Menu covers: highest quality" : "Menu covers: faster loading")));
+  $("resetSettings").addEventListener("click", () => {
+    state.settings = { theme: "dark", accent: "emerald", density: "cozy", hq: "hq" };
+    saveSettings(); applySettings(); showToast("Settings reset");
+  });
+  // adjust controls
+  $("adjZoomIn").addEventListener("click", () => { state.adjust.s *= 1.25; clampAdjust(); applyAdjust(); });
+  $("adjZoomOut").addEventListener("click", () => { state.adjust.s /= 1.25; clampAdjust(); applyAdjust(); });
+  $("adjReset").addEventListener("click", () => { resetAdjust(); setAdjust(true); showToast("Adjustment reset"); });
+  $("adjDone").addEventListener("click", () => setAdjust(false));
+  $("adjFitBtn").addEventListener("click", () => $("fitBtn").click());
+  const adjSlider = (id, key) => $(id).addEventListener("input", e => { state.adjust[key] = +e.target.value; applyAdjust(); });
+  adjSlider("adjBright", "bright"); adjSlider("adjContrast", "contrast"); adjSlider("adjSat", "sat");
+  // drag / pinch / scroll on the preview frame; tap (when not adjusting) opens full-size zoom
+  attachPanZoom($("phoneFrame"), () => state.adjust, applyAdjust, {
+    canPan: () => state.adjust.on || state.adjust.s > 1,
+    clamp: clampAdjust,
+    onTap: () => { if (!state.adjust.on) openZoom(); },
+  });
+  // pan / pinch / scroll in full-size zoom; double-click toggles zoom
+  attachPanZoom($("zoomStage"), () => state.zoom, applyZoom, {
+    canPan: st => st.s > 1,
+    clamp: st => { st.s = Math.max(1, Math.min(6, st.s)); if (st.s === 1) { st.x = 0; st.y = 0; } },
+  });
+  $("zoomStage").addEventListener("dblclick", () => {
+    const z = state.zoom;
+    if (z.s > 1) { z.s = 1; z.x = 0; z.y = 0; } else z.s = 2.5;
+    applyZoom();
+  });
+  $("zoomClose").addEventListener("click", closeZoom);
+  // 3D parallax: mouse move over preview + device tilt
+  $("previewModal").addEventListener("mousemove", e => {
+    if (!state.parallax) return;
+    const r = $("previewModal").getBoundingClientRect();
+    parallaxTilt((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
+  });
+  window.addEventListener("deviceorientation", e => {
+    if (!state.parallax || e.gamma === null) return;
+    parallaxTilt(Math.max(-1, Math.min(1, e.gamma / 30)), Math.max(-1, Math.min(1, (e.beta - 45) / 30)));
+  });
   $("fitBtn").addEventListener("click", () => {
     const im = $("modalImage");
     const nowFit = im.classList.contains("fit");
@@ -450,18 +726,26 @@ function wire() {
   window.addEventListener("resize", () => { if ($("previewModal").classList.contains("open")) applyFitMode($("modalImage")); });
   stage.addEventListener("touchstart", e => { msx = e.changedTouches[0].screenX; }, { passive: true });
   stage.addEventListener("touchend", e => {
+    if (state.adjust.on || state.adjust.s > 1) return; // panning/zooming — don't navigate
     const diff = msx - e.changedTouches[0].screenX;
     if (Math.abs(diff) > 45) modalStep(diff > 0 ? 1 : -1);
   }, { passive: true });
   $("themeToggle").addEventListener("click", toggleTheme);
   $("searchInput").addEventListener("input", e => runSearch(e.target.value));
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") { closePreview(); closeDrawer(); }
+    if (e.key === "Escape") {
+      if ($("zoomView").classList.contains("open")) closeZoom();
+      else if ($("actionSheet").classList.contains("open") || $("settingsPanel").classList.contains("open")) { closeSheet(); closeSettings(); }
+      else if (state.adjust.on) setAdjust(false);
+      else { closePreview(); closeDrawer(); }
+    }
     if (e.key === "ArrowLeft" && $("previewModal").classList.contains("open")) modalStep(-1);
     if (e.key === "ArrowRight" && $("previewModal").classList.contains("open")) modalStep(1);
   });
 }
 
 // ---------- init ----------
+applySettings();
+saveFavs();
 load();
 wire();

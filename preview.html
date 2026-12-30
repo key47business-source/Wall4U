@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Wall4U 4K — 4K Wallpapers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%AB%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261230b">
 </head>
 <body>
 <div class="app-frame">
@@ -75,16 +75,108 @@
         <div class="phone-notch"></div>
         <div class="modal-spinner" id="modalSpinner"></div>
         <img id="modalBlur" alt="" aria-hidden="true">
-        <img id="modalImage" alt="Wallpaper preview">
+        <div id="imgWrap"><img id="modalImage" alt="Wallpaper preview"></div>
+        <div class="tap-hint" id="tapHint">Tap image to zoom full-size</div>
       </div>
       <button class="mnav next" id="modalNext" aria-label="Next wallpaper"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
       <img id="peekNext" class="peek next" alt="" aria-label="Next wallpaper preview">
     </div>
-    <div class="modal-actions">
-      <button id="downloadBtn"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download</button>
-      <button id="fitBtn" title="Toggle full-image fit / fill"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="m21 8-3-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="m16 21 3-3"/><path d="M21 8v3a2 2 0 0 1-2 2h-3"/><path d="M3 8v3a2 2 0 0 0 2 2h3"/><path d="M21 16v3a2 2 0 0 1-2 2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/></svg> <span id="fitLabel">Fit</span></button>
-      <button id="shareBtn"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> Share</button>
+    <!-- adjust bar (appears in Adjust mode: drag to pan, pinch/scroll to zoom) -->
+    <div class="adjust-bar hidden" id="adjustBar">
+      <div class="adj-row">
+        <button class="adjbtn" id="adjZoomOut" aria-label="Zoom out">−</button>
+        <span class="adj-scale" id="adjScaleLabel">100%</span>
+        <button class="adjbtn" id="adjZoomIn" aria-label="Zoom in">+</button>
+        <button class="adjbtn wide" id="adjFitBtn"><span id="fitLabel">Fill</span></button>
+        <button class="adjbtn wide" id="adjReset">Reset</button>
+        <button class="adjbtn wide primary" id="adjDone">Done</button>
+      </div>
+      <div class="adj-sliders">
+        <label>Brightness <input type="range" id="adjBright" min="50" max="160" value="100"></label>
+        <label>Contrast <input type="range" id="adjContrast" min="50" max="180" value="100"></label>
+        <label>Saturation <input type="range" id="adjSat" min="0" max="200" value="100"></label>
+      </div>
+      <p class="adj-hint">Drag the image to reposition it — exactly how it will sit as your wallpaper.</p>
     </div>
+    <!-- Zedge-style action bar -->
+    <div class="modal-actions">
+      <button id="shareBtn" class="act-icon" aria-label="Share"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></svg></button>
+      <button id="downloadBtn" class="act-main" aria-label="Download"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+      <button id="favBtn" class="act-icon" aria-label="Favorite"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.7 0-3 .9-4 2-1-1.1-2.3-2-4-2A5.5 5.5 0 0 0 3 8.5c0 2.3 1.5 4.05 3 5.5v.5l5 4.5 5-4.5Z"/></svg></button>
+      <button id="moreBtn" class="act-icon" aria-label="More options"><svg class="ic-lg" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+      <button id="fitBtn" class="hidden" title="Toggle full-image fit / fill"><span id="fitLabel2">Fit</span></button>
+    </div>
+  </div>
+
+  <!-- FULL-SIZE ZOOM VIEW : tap image in preview to inspect details -->
+  <div id="zoomView" role="dialog" aria-label="Full size view">
+    <div class="zoom-top">
+      <span class="k" id="zoomTitle">Wallpaper</span>
+      <span class="zoom-hint">Drag to pan • Pinch or scroll to zoom • Double-tap to reset</span>
+      <button id="zoomClose" aria-label="Close full size"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div id="zoomStage"><img id="zoomImage" alt="Full size wallpaper"></div>
+  </div>
+
+  <!-- ACTION SHEET : "What Would You Like to Do?" -->
+  <div id="sheetBackdrop"></div>
+  <div id="actionSheet" role="dialog" aria-label="Wallpaper options">
+    <div class="sheet-handle"></div>
+    <h3>What Would You Like to Do?</h3>
+    <nav class="sheet-list">
+      <button data-act="parallax"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span> Make 3D Parallax <span class="sheet-state" id="parallaxState">Off</span></button>
+      <button data-act="set-home"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></span> Set Wallpaper</button>
+      <button data-act="set-lock"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Set Lock Screen</button>
+      <button data-act="set-both"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="18" x="7" y="3" rx="2"/><path d="M3 17a2 2 0 0 1 2-2h2"/></svg></span> Set Both</button>
+      <button data-act="adjust"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="8" height="8" x="8" y="8" rx="1"/></svg></span> Adjust</button>
+      <button data-act="zoom"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg></span> View Full Size</button>
+      <button data-act="save"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> Save to Media Folder</button>
+      <button data-act="share"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></svg></span> Share</button>
+    </nav>
+  </div>
+
+  <!-- SETTINGS PANEL -->
+  <div id="settingsPanel" role="dialog" aria-label="Settings">
+    <div class="settings-head">
+      <h3>Settings</h3>
+      <button id="closeSettings" aria-label="Close settings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="set-group">
+      <p class="set-label">Theme</p>
+      <div class="swatches" id="themeSwatches">
+        <button data-theme-val="dark"><span class="sw" style="background:#0f1115"></span>Dark</button>
+        <button data-theme-val="midnight"><span class="sw" style="background:#0a1128"></span>Midnight</button>
+        <button data-theme-val="ocean"><span class="sw" style="background:#06202f"></span>Ocean</button>
+        <button data-theme-val="light"><span class="sw" style="background:#f4f6f8"></span>Light</button>
+      </div>
+    </div>
+    <div class="set-group">
+      <p class="set-label">Accent color</p>
+      <div class="swatches" id="accentSwatches">
+        <button data-accent="emerald"><span class="sw" style="background:#10b981"></span>Emerald</button>
+        <button data-accent="violet"><span class="sw" style="background:#8b5cf6"></span>Violet</button>
+        <button data-accent="blue"><span class="sw" style="background:#3b82f6"></span>Blue</button>
+        <button data-accent="rose"><span class="sw" style="background:#f43f5e"></span>Rose</button>
+        <button data-accent="amber"><span class="sw" style="background:#f59e0b"></span>Amber</button>
+        <button data-accent="cyan"><span class="sw" style="background:#06b6d4"></span>Cyan</button>
+      </div>
+    </div>
+    <div class="set-group">
+      <p class="set-label">Design / card size</p>
+      <div class="seg" id="densitySeg">
+        <button data-density="cozy">Cozy (large)</button>
+        <button data-density="compact">Compact (small)</button>
+      </div>
+    </div>
+    <div class="set-group">
+      <p class="set-label">Menu covers</p>
+      <div class="seg" id="hqSeg">
+        <button data-hq="hq">Highest quality</button>
+        <button data-hq="fast">Faster loading</button>
+      </div>
+      <p class="set-note">Highest quality uses full-size images for category covers — sharper, slightly slower on weak connections.</p>
+    </div>
+    <button class="set-reset" id="resetSettings">Reset all settings</button>
   </div>
 
   <!-- SIDE DRAWER -->
@@ -97,6 +189,8 @@
     <nav class="nav">
       <button class="navbtn primary" id="drawerHome"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg> Categories</button>
       <button class="navbtn" id="drawerRandom"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.2-1.6l6.1-8.8c.7-1 1.9-1.6 3.2-1.6H22"/><path d="m18 22 4-4-4-4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/></svg> Surprise Me (Random 4K)</button>
+      <button class="navbtn" id="drawerFavs"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.7 0-3 .9-4 2-1-1.1-2.3-2-4-2A5.5 5.5 0 0 0 3 8.5c0 2.3 1.5 4.05 3 5.5v.5l5 4.5 5-4.5Z"/></svg> Favorites <span class="nav-count" id="favCount">0</span></button>
+      <button class="navbtn" id="drawerSettings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Settings</button>
     </nav>
     <div class="drawer-info">
       <p class="label">App Info</p>
@@ -109,6 +203,6 @@
   <div id="toast"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg><span id="toastText">Done</span></div>
 
 </div>
-<script src="app.js"></script>
+<script src="app.js?v=20261230b"></script>
 </body>
 </html>
