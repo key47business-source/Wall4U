@@ -146,11 +146,10 @@ function renderHero() {
   const track = $("sliderTrack"), dots = $("sliderDots");
   track.innerHTML = state.hero.map(img => `
     <div class="slide">
-      <img src="${esc(img.thumb_url)}" data-full="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy">
+      <img src="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy">
       <div class="scrim"></div>
       <div class="content">
         <span class="hero-badge"><span class="gdot"></span>Random Pick • ${esc(resLabel(img))}</span>
-        <h3>${esc(img.title)}</h3>
         <button class="viewbtn" data-open="${img.id}">${ICON.eye} View</button>
       </div>
     </div>`).join("");
@@ -185,10 +184,9 @@ function startAuto() {
 // ---------- category cards ----------
 function wpCard(img, extra = "") {
   return `<button class="wp-card ${extra}" data-open="${img.id}">
-    <img src="${esc(img.thumb_url)}" data-full="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy">
+    <img src="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy">
     <div class="scrim"></div>
     <span class="res">${esc(resLabel(img))}</span>
-    <span class="cap">${esc(img.title)}</span>
   </button>`;
 }
 function bindCards(scope, list) {
