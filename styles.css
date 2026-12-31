@@ -79,7 +79,10 @@ body{
 #categoriesGrid,#resultsGrid,#catGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .cat-card{position:relative;aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:var(--surface);border:1px solid var(--line);
   box-shadow:0 6px 16px rgba(0,0,0,.18);cursor:pointer;text-align:left;transition:transform .2s;padding:0}
-.cat-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.cat-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.22,1,.36,1),opacity .3s;opacity:0}
+.cat-card img.loaded{opacity:1}
+.cat-card::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--surface) 25%,rgba(255,255,255,.06) 50%,var(--surface) 75%);background-size:800px 100%;animation:shimmer 1.4s infinite;z-index:1;transition:opacity .3s}
+.cat-card:has(img.loaded)::before{opacity:0}
 .cat-card:hover img{transform:scale(1.06)}
 .cat-card:active{transform:scale(.97)}
 .cat-card .scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.9),rgba(0,0,0,.3) 55%,transparent)}
@@ -97,6 +100,12 @@ body{
 .wp-card .cap{display:none}
 .wp-card .res{position:absolute;top:10px;left:10px;font-size:10px;font-weight:700;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);
   padding:2px 8px;border-radius:999px;color:#fff}
+/* skeleton shimmer while grid images load */
+@keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+.wp-card::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--surface) 25%,rgba(255,255,255,.06) 50%,var(--surface) 75%);background-size:800px 100%;animation:shimmer 1.4s infinite;z-index:1;transition:opacity .3s}
+.wp-card img{position:relative;z-index:2;opacity:0;transition:opacity .3s}
+.wp-card img.loaded{opacity:1}
+.wp-card:has(img.loaded)::before{opacity:0}
 .results{margin-top:22px}
 
 /* --- empty / loader states --- */
@@ -157,7 +166,7 @@ body{
 .mnav:active{transform:scale(.92)}
 .modal-badge .k.ghost{background:rgba(255,255,255,.08);color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
 .modal-spinner{position:absolute;inset:0;margin:auto;width:36px;height:36px;border:3px solid rgba(255,255,255,.15);border-top-color:var(--emerald);
-  border-radius:50%;animation:spin .8s linear infinite;z-index:2}
+  border-radius:50%;animation:spin .8s linear infinite;z-index:2;opacity:0;transition:opacity .25s}
 .modal-actions{display:flex;gap:12px;max-width:448px;width:100%;margin:0 auto;padding-bottom:8px}
 #shareBtn,#fitBtn{height:48px;padding:0 22px;border-radius:16px;background:rgba(255,255,255,.12);backdrop-filter:blur(8px);color:#fff;font-weight:700;font-size:14px;
   display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:1px solid rgba(255,255,255,.18);transition:.15s}

@@ -146,7 +146,7 @@ function renderHero() {
   const track = $("sliderTrack"), dots = $("sliderDots");
   track.innerHTML = state.hero.map(img => `
     <div class="slide">
-      <img src="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy">
+      <img src="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy" decoding="async">
       <div class="scrim"></div>
       <div class="content">
         <span class="hero-badge"><span class="gdot"></span>Random Pick • ${esc(resLabel(img))}</span>
@@ -184,17 +184,25 @@ function startAuto() {
 // ---------- category cards ----------
 function wpCard(img, extra = "") {
   return `<button class="wp-card ${extra}" data-open="${img.id}">
-    <img src="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy">
+    <img src="${esc(img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy" decoding="async">
     <div class="scrim"></div>
     <span class="res">${esc(resLabel(img))}</span>
   </button>`;
 }
 function bindCards(scope, list) {
   // list = the exact visible order; clicking opens THAT image at THAT index (fixes wrong-image bug)
-  scope.querySelectorAll(".wp-card").forEach((b, i) => b.addEventListener("click", () => {
-    if (list && list[i]) openAt(list, i);
-    else openById(b.dataset.open);
-  }));
+  scope.querySelectorAll(".wp-card").forEach((b, i) => {
+    b.addEventListener("click", () => {
+      if (list && list[i]) openAt(list, i);
+      else openById(b.dataset.open);
+    });
+    // mark image as loaded when it finishes — triggers shimmer removal
+    const img = b.querySelector("img");
+    if (img) {
+      if (img.complete && img.naturalWidth > 0) img.classList.add("loaded");
+      else img.addEventListener("load", () => img.classList.add("loaded"), { once: true });
+    }
+  });
 }
 
 function renderCats(filterText = "") {
@@ -204,11 +212,18 @@ function renderCats(filterText = "") {
   const grid = $("categoriesGrid");
   grid.innerHTML = filtered.map(c => `
     <button class="cat-card" data-cat="${c.id}">
-      <img src="${esc(c.thumb)}" data-full="${esc(c.thumbFull || c.thumb)}" onerror="imgErr(this)" alt="${esc(c.name)}" loading="lazy">
+      <img src="${esc(c.thumb)}" data-full="${esc(c.thumbFull || c.thumb)}" onerror="imgErr(this)" alt="${esc(c.name)}" loading="lazy" decoding="async">
       <div class="scrim"></div>
       <div class="txt"><h3>${esc(c.name)}</h3><p>${c.count} wallpapers • 4K</p></div>
     </button>`).join("");
-  grid.querySelectorAll(".cat-card").forEach(el => el.addEventListener("click", () => openCategory(el.dataset.cat)));
+  grid.querySelectorAll(".cat-card").forEach(el => {
+    el.addEventListener("click", () => openCategory(el.dataset.cat));
+    const img = el.querySelector("img");
+    if (img) {
+      if (img.complete && img.naturalWidth > 0) img.classList.add("loaded");
+      else img.addEventListener("load", () => img.classList.add("loaded"), { once: true });
+    }
+  });
 }
 
 // ---------- content-aware search ----------
@@ -311,12 +326,17 @@ function renderModalImage(dir) {
       $("peekPrev").src = L[(state.modalIndex - 1 + n) % n].thumb_url;
       $("peekNext").src = L[(state.modalIndex + 1) % n].thumb_url;
     }
-    $("modalSpinner").style.display = "block";
+    $("modalSpinner").style.opacity = "1";
     im.onload = () => {
-      im.classList.add("loaded"); $("modalSpinner").style.display = "none";
+      im.classList.add("loaded"); $("modalSpinner").style.opacity = "0";
       applyFitMode(im);
+      // preload adjacent full images so swiping is instant
+      if (L.length > 1) {
+        const p = new Image(); p.src = L[(state.modalIndex - 1 + n) % n].full_url;
+        const nx = new Image(); nx.src = L[(state.modalIndex + 1) % n].full_url;
+      }
     };
-    im.onerror = () => { im.src = img.thumb_url; im.classList.add("loaded"); $("modalSpinner").style.display = "none"; };
+    im.onerror = () => { im.src = img.thumb_url; im.classList.add("loaded"); $("modalSpinner").style.opacity = "0"; };
     im.src = img.full_url;
     $("modalTitle").textContent = img.title;
     $("modalRes").textContent = resLabel(img) + " UHD";
