@@ -214,7 +214,7 @@ function renderCats(filterText = "") {
     <button class="cat-card" data-cat="${c.id}">
       <img src="${esc(c.thumb)}" data-full="${esc(c.thumbFull || c.thumb)}" onerror="imgErr(this)" alt="${esc(c.name)}" loading="lazy" decoding="async">
       <div class="scrim"></div>
-      <div class="txt"><h3>${esc(c.name)}</h3><p>${c.count} wallpapers • 4K</p></div>
+      <div class="txt"><h3>${esc(c.name)}</h3></div>
     </button>`).join("");
   grid.querySelectorAll(".cat-card").forEach(el => {
     el.addEventListener("click", () => openCategory(el.dataset.cat));

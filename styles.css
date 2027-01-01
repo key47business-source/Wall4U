@@ -133,6 +133,8 @@ body{
 .modal-badge .k{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12);backdrop-filter:blur(8px);font-size:11px;font-weight:600;color:#fff}
 #modalTitle{display:none}
 #detailCategoryTitle{display:none}
+#detailCategoryCount{display:none}
+#categoryCountLabel{display:none}
 #closeModal{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;border:none;display:flex;
   align-items:center;justify-content:center;cursor:pointer;transition:.15s}
 #closeModal:hover{background:rgba(255,255,255,.22)}
