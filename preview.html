@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Wall4U 4K — 4K Wallpapers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%AB%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20270103">
+<link rel="stylesheet" href="styles.css?v=20270105">
 </head>
 <body>
 <div class="app-frame">
@@ -135,6 +135,22 @@
     </nav>
   </div>
 
+  <!-- SHARE VIA SHEET : where do you want to share the app link? -->
+  <div id="shareBackdrop"></div>
+  <div id="shareSheet" role="dialog" aria-label="Share via">
+    <div class="sheet-handle"></div>
+    <h3>Share to…</h3>
+    <nav class="sheet-list">
+      <button data-share="whatsapp"><span class="share-dot" style="background:#25d366">W</span> WhatsApp</button>
+      <button data-share="telegram"><span class="share-dot" style="background:#229ed9">T</span> Telegram</button>
+      <button data-share="x"><span class="share-dot" style="background:#000">X</span> X (Twitter)</button>
+      <button data-share="email"><span class="share-dot" style="background:#64748b">@</span> Email</button>
+      <button data-share="native"><span class="share-dot" style="background:#8b5cf6">•••</span> More options (Messenger &amp; all your apps)</button>
+      <button data-share="copy"><span class="share-dot" style="background:#f59e0b">⧉</span> Copy app link</button>
+    </nav>
+    <p class="set-note">The link opens this wallpaper inside Wall4U.</p>
+  </div>
+
   <!-- SETTINGS PANEL -->
   <div id="settingsPanel" role="dialog" aria-label="Settings">
     <div class="settings-head">
@@ -203,7 +219,7 @@
   <div id="toast"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg><span id="toastText">Done</span></div>
 
 </div>
-<script src="app.js?v=20270103"></script>
+<script src="app.js?v=20270106"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});

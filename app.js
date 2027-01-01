@@ -139,6 +139,12 @@ async function load() {
   renderHero();
   renderCats("");
   startAuto();
+  // shared link (?wallpaper=<id>): land directly on that wallpaper in the app
+  const sharedId = new URLSearchParams(location.search).get("wallpaper");
+  if (sharedId) {
+    const shared = state.imgs.find(i => i.id === sharedId);
+    if (shared) openPreview(shared, state.imgs.filter(i => i.category === shared.category));
+  }
 }
 
 // ---------- hero slider ----------
@@ -391,7 +397,7 @@ function modalStep(step) {
   renderModalImage(step);
 }
 function closePreview() {
-  closeSheet(); closeZoom(); resetAdjust(); setParallax(false);
+  closeSheet(); closeShareSheet(); closeZoom(); resetAdjust(); setParallax(false);
   $("previewModal").classList.remove("open");
   $("modalImage").removeAttribute("src");
   document.body.style.overflow = "";
@@ -416,20 +422,50 @@ async function download() {
     showToast("Opened full-size image — long-press / save from the new tab");
   }
 }
-async function shareCurrent() {
-  const img = state.current;
-  if (!img) return;
-  const url = img.full_url.startsWith("http") ? img.full_url : location.origin + "/" + img.full_url;
-  const text = `${img.title} — Wall4U 4K (${img.res || resLabel(img)})`;
+function shareLinkFor(img) {
+  const dir = location.pathname.replace(/[^/]*$/, "");
+  const url = location.origin + dir + "preview.html?wallpaper=" + encodeURIComponent(img.id);
+  const text = `${img.title} — Wall4U 4K (${img.res || resLabel(img)})\nOpen it in the Wall4U app (free):`;
+  return { url, text, full: text + "\n" + url };
+}
+function openShareSheet() { $("shareBackdrop").classList.add("open"); $("shareSheet").classList.add("open"); }
+function closeShareSheet() { $("shareBackdrop").classList.remove("open"); $("shareSheet").classList.remove("open"); }
+async function copyShareLink(url) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(url); showToast("App link copied — send it anywhere: it opens Wall4U on this wallpaper"); return; } catch (e) { /* fall through */ }
+  }
+  window.open(url, "_blank", "noopener");
+  showToast("Opened the app link — send this link anywhere to share this wallpaper");
+}
+async function nativeShare(url, text) {
   if (navigator.share) {
     try { await navigator.share({ title: "Wall4U 4K", text, url }); return; }
     catch (e) { if (e && e.name === "AbortError") return; /* user cancelled */ }
   }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    try { await navigator.clipboard.writeText(url); showToast("Link copied to clipboard"); return; } catch (e) { /* fall through */ }
+  copyShareLink(url);
+}
+function shareVia(target) {
+  const img = state.current; if (!img) return;
+  const { url, text, full } = shareLinkFor(img);
+  closeShareSheet();
+  if (target === "whatsapp") window.open("https://wa.me/?text=" + encodeURIComponent(full), "_blank", "noopener");
+  else if (target === "telegram") window.open("https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text), "_blank", "noopener");
+  else if (target === "x") window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(full), "_blank", "noopener");
+  else if (target === "email") location.href = "mailto:?subject=" + encodeURIComponent("Wall4U 4K wallpaper") + "&body=" + encodeURIComponent(full);
+  else if (target === "copy") copyShareLink(url);
+  else nativeShare(url, text);
+}
+async function shareCurrent() {
+  const img = state.current;
+  if (!img) return;
+  const { url, text } = shareLinkFor(img);
+  // Android: straight to the system where-to-share sheet (WhatsApp, Messenger, ...)
+  if (navigator.share && /Android/i.test(navigator.userAgent)) {
+    try { await navigator.share({ title: "Wall4U 4K", text, url }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; /* user cancelled */ }
   }
-  window.open(url, "_blank", "noopener");
-  showToast("Opened wallpaper — share or save it from the new tab");
+  // Everywhere else: show the Share-to sheet (WhatsApp, Telegram, X, Email, More, Copy)
+  openShareSheet();
 }
 function surprise() {
   const img = state.imgs[Math.floor(Math.random() * state.imgs.length)];
@@ -686,6 +722,8 @@ function wire() {
   $("moreBtn").addEventListener("click", openSheet);
   $("sheetBackdrop").addEventListener("click", () => { closeSheet(); closeSettings(); });
   document.querySelectorAll("#actionSheet [data-act]").forEach(b => b.addEventListener("click", () => sheetAction(b.dataset.act)));
+  document.querySelectorAll("#shareSheet [data-share]").forEach(b => b.addEventListener("click", () => shareVia(b.dataset.share)));
+  $("shareBackdrop").addEventListener("click", closeShareSheet);
   $("drawerFavs").addEventListener("click", openFavorites);
   $("drawerSettings").addEventListener("click", openSettings);
   $("closeSettings").addEventListener("click", closeSettings);
@@ -758,6 +796,7 @@ function wire() {
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       if ($("zoomView").classList.contains("open")) closeZoom();
+      else if ($("shareSheet").classList.contains("open")) closeShareSheet();
       else if ($("actionSheet").classList.contains("open") || $("settingsPanel").classList.contains("open")) { closeSheet(); closeSettings(); }
       else if (state.adjust.on) setAdjust(false);
       else { closePreview(); closeDrawer(); }
