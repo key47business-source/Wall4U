@@ -37,7 +37,7 @@
     <div class="logo">W</div>
     <div>
       <h1>Wall4U &mdash; 4K Wallpapers</h1>
-      <div class="sub">Content dashboard &middot; live from disk &middot; refreshes on load</div>
+      <div class="sub">Content dashboard &middot; live from CDN &middot; refreshes on load</div>
     </div>
   </header>
 
@@ -48,7 +48,7 @@
     <div class="stat"><div class="n ok">Live</div><div class="l">4K viewer + search</div></div>
   </div>
 
-  <a class="go" href="/preview.html">&#9654; Open the live app</a>
+  <a class="go" href="preview.html">&#9654; Open the live app</a>
 
   <div class="card" style="margin-top:24px">
     <h2>Categories &amp; real counts</h2>
@@ -58,15 +58,22 @@
   <div class="card">
     <h2>Data health</h2>
     <div class="ok-line" id="healthLine">Checking file references…</div>
-    <div class="note">Every wallpaper thumbnail is a real WebP on disk; its 4K source is the matching JPEG. The index is rebuilt from disk so the app has zero 404s.</div>
+    <div class="note">Every wallpaper thumbnail is a real WebP served from the CDN, matched to its full-size source in wallpapers.json.</div>
   </div>
 </div>
 
 <script>
 (async function(){
-  const d = await fetch('/assets/live_index.json?t='+Date.now()).then(r=>r.json()).catch(()=>({categories:[],images:[]}));
-  const cats = d.categories || [];
-  const imgs = d.images || [];
+  const data = await fetch('wallpapers.json?t='+Date.now()).then(r=>r.json()).catch(()=>[]);
+  const imgs = Array.isArray(data) ? data : (data.images || []);
+  const byCat = {};
+  imgs.forEach(i=>{ (byCat[i.category] = byCat[i.category] || []).push(i); });
+  const cats = Object.keys(byCat).sort().map(id=>({
+    id: id,
+    name: id.charAt(0).toUpperCase() + id.slice(1),
+    count: byCat[id].length,
+    thumb: byCat[id][0].thumb_url
+  }));
   document.getElementById('total').textContent = imgs.length;
   document.getElementById('cats').textContent = cats.length;
 
@@ -74,11 +81,11 @@
   const sample = imgs.filter((_,i)=>i%Math.max(1,Math.floor(imgs.length/60))===0).slice(0,60);
   let broken = 0;
   await Promise.all(sample.map(i=>{
-    return fetch('/'+i.thumb,{method:'HEAD'}).then(r=>{ if(!r.ok) broken++; }).catch(()=>{ broken++; });
+    return fetch(i.thumb_url,{method:'HEAD'}).then(r=>{ if(!r.ok) broken++; }).catch(()=>{ broken++; });
   }));
   document.getElementById('health').textContent = broken;
   document.getElementById('healthLine').textContent = broken===0
-    ? `✔ All ${sample.length} sampled thumbnails resolve on disk (HTTP 200). No broken links in the app.`
+    ? `✔ All ${sample.length} sampled thumbnails resolve (HTTP 200). No broken links in the app.`
     : `⚠ ${broken} sampled references failed.`;
 
   const g = document.getElementById('catsGrid');
@@ -86,11 +93,16 @@
   cats.forEach(c=>{
     const el = document.createElement('div');
     el.className = 'cat';
-    el.innerHTML = `<img class="thumb" loading="lazy" src="/${c.thumb}" alt="">
+    el.innerHTML = `<img class="thumb" loading="lazy" src="${c.thumb}" alt="">
       <div class="name">${c.name}</div><div class="cnt">${c.count} wallpapers</div>`;
     g.appendChild(el);
   });
 })();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 </script>
 </body>
 </html>

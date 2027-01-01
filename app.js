@@ -156,6 +156,10 @@ function renderHero() {
   dots.innerHTML = state.hero.map((_, i) => `<button data-dot="${i}" aria-label="Slide ${i + 1}"></button>`).join("");
   track.querySelectorAll(".viewbtn").forEach((b, i) => b.addEventListener("click", () => openAt(state.hero, i)));
   dots.querySelectorAll("button").forEach(b => b.addEventListener("click", () => goToSlide(+b.dataset.dot)));
+  track.querySelectorAll("img").forEach(img => {
+    if (img.complete && img.naturalWidth > 0) img.classList.add("loaded");
+    else img.addEventListener("load", () => img.classList.add("loaded"), { once: true });
+  });
   updateSlider();
 }
 function updateSlider() {
@@ -336,7 +340,7 @@ function renderModalImage(dir) {
         const nx = new Image(); nx.src = L[(state.modalIndex + 1) % n].full_url;
       }
     };
-    im.onerror = () => { im.src = img.thumb_url; im.classList.add("loaded"); $("modalSpinner").style.opacity = "0"; };
+    im.onerror = () => { im.onerror = null; im.src = img.thumb_url; im.classList.add("loaded"); $("modalSpinner").style.opacity = "0"; };
     im.src = img.full_url;
     $("modalTitle").textContent = img.title;
     $("modalRes").textContent = resLabel(img) + " UHD";
@@ -418,13 +422,14 @@ async function shareCurrent() {
   const url = img.full_url.startsWith("http") ? img.full_url : location.origin + "/" + img.full_url;
   const text = `${img.title} — Wall4U 4K (${img.res || resLabel(img)})`;
   if (navigator.share) {
-    try { await navigator.share({ title: "Wall4U 4K", text, url }); } catch (e) { /* user cancelled */ }
-  } else if (navigator.clipboard && navigator.clipboard.writeText) {
-    try { await navigator.clipboard.writeText(url); showToast("Link copied to clipboard"); }
-    catch (e) { showToast("Copy failed — open Download instead"); }
-  } else {
-    showToast("Sharing not supported in this browser");
+    try { await navigator.share({ title: "Wall4U 4K", text, url }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; /* user cancelled */ }
   }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(url); showToast("Link copied to clipboard"); return; } catch (e) { /* fall through */ }
+  }
+  window.open(url, "_blank", "noopener");
+  showToast("Opened wallpaper — share or save it from the new tab");
 }
 function surprise() {
   const img = state.imgs[Math.floor(Math.random() * state.imgs.length)];
