@@ -24,7 +24,7 @@ const state = {
   modalIndex: 0,
   fitMode: null, // null = auto per image; "fit" (full image) or "fill" (cover crop)
   favs: new Set(JSON.parse(localStorage.getItem("wall4u_favs") || "[]")),
-  settings: Object.assign({ theme: "dark", accent: "emerald", density: "cozy", hq: "hq" },
+  settings: Object.assign({ theme: "dark", accent: "emerald", density: "cozy", hq: "hq", autoUpdate: true, family: true },
     JSON.parse(localStorage.getItem("wall4u_settings") || "{}")),
   adjust: { on: false, x: 0, y: 0, s: 1, bright: 100, contrast: 100, sat: 100 },
   parallax: false,
@@ -110,6 +110,13 @@ function shuffleArr(a) {
   return x;
 }
 
+// ---------- family filter ----------
+const FAMILY_BLOCK_WORDS = ["sexy", "bikini", "lingerie", "nude", "naked", "swimsuit", "cleavage", "stripper", "underwear", "seductive"];
+function isFamilyBlocked(img) {
+  const hay = [img.title, img.category, (img.tags || []).join(" ")].join(" ").toLowerCase();
+  return FAMILY_BLOCK_WORDS.some(w => hay.includes(w));
+}
+
 // ---------- data load ----------
 async function load() {
   $("homeLoader").classList.remove("hidden");
@@ -134,6 +141,7 @@ async function load() {
   // so every app open shows a fresh arrangement without changing mid-session.
   const seenIds = new Set();
   state.imgs = shuffleArr(state.imgs.filter(i => i && i.id && !seenIds.has(i.id) && seenIds.add(i.id)));
+  if (state.settings.family !== false) state.imgs = state.imgs.filter(i => !isFamilyBlocked(i));
   state.catShuffle = {};
   state.cats = [...new Set(state.imgs.map(i => i.category))].map((id, i) => {
     const catImgs = state.imgs.filter(x => x.category === id);
@@ -188,6 +196,7 @@ function updateSlider() {
 function goToSlide(i) { state.slide = (i + state.hero.length) % state.hero.length; updateSlider(); startAuto(); }
 function startAuto() {
   clearInterval(state.autoTimer);
+  if (state.settings.autoUpdate === false) return;
   if (state.hero.length > 1) state.autoTimer = setInterval(() => { state.slide = (state.slide + 1) % state.hero.length; updateSlider(); }, 4500);
 }
 
@@ -305,6 +314,7 @@ function openCategory(id) {
   state.backTarget = "home";
   $("homeView").classList.add("hidden");
   $("profileView").classList.add("hidden");
+  $("settingsView").classList.add("hidden");
   $("categoryView").classList.remove("hidden");
   window.scrollTo({ top: 0 });
 }
@@ -312,6 +322,7 @@ function showHome() {
   state.backTarget = "home";
   $("categoryView").classList.add("hidden");
   $("profileView").classList.add("hidden");
+  $("settingsView").classList.add("hidden");
   $("homeView").classList.remove("hidden");
   $("avatarBtn").style.display = "";
   window.scrollTo({ top: 0 });
@@ -600,7 +611,12 @@ function applyZoom() {
 function closeZoom() { $("zoomView").classList.remove("open"); }
 
 // ---------- action sheet ----------
-function openSheet() { $("sheetBackdrop").classList.add("open"); $("actionSheet").classList.add("open"); }
+function openSheet() {
+  $("sheetBackdrop").classList.add("open"); $("actionSheet").classList.add("open");
+  const inCol = state.current && state.collections.some(c => c.ids.includes(state.current.id));
+  document.querySelectorAll('#actionSheet [data-act="remove-collect"]').forEach(b => b.classList.toggle("collect-on", !!inCol));
+  document.querySelectorAll('#actionSheet [data-act="collect"]').forEach(b => b.classList.toggle("collect-on", !inCol));
+}
 function closeSheet() { $("sheetBackdrop").classList.remove("open"); $("actionSheet").classList.remove("open"); }
 async function setWallpaperMode(mode) {
   const img = state.current; if (!img) return;
@@ -625,6 +641,7 @@ function sheetAction(act) {
     case "zoom": openZoom(); break;
     case "save": closeSheet(); download(); break;
     case "collect": closeSheet(); addToCollection(); break;
+    case "remove-collect": closeSheet(); removeFromCollection(); break;
     case "share": closeSheet(); shareCurrent(); break;
   }
 }
@@ -724,7 +741,7 @@ function wire() {
   $("drawerHome").addEventListener("click", () => { closeDrawer(); showHome(); });
   $("drawerRandom").addEventListener("click", surprise);
   $("logoHome").addEventListener("click", showHome);
-  $("backToHome").addEventListener("click", () => { if (state.backTarget === "profile") showProfile(); else showHome(); });
+  $("backToHome").addEventListener("click", () => { if (state.backTarget === "profile") showProfile(); else if (state.backTarget === "settings") showSettingsView("settings"); else showHome(); });
   $("prevSlide").addEventListener("click", () => goToSlide(state.slide - 1));
   $("nextSlide").addEventListener("click", () => goToSlide(state.slide + 1));
   $("closeModal").addEventListener("click", closePreview);
@@ -808,7 +825,7 @@ function wire() {
   // profile + auth + uploads
   $("avatarBtn").addEventListener("click", () => { if (state.profile) showProfile(); else showAuthGate(false); });
   $("profileBack").addEventListener("click", showHome);
-  $("profileSettingsBtn").addEventListener("click", openSettings);
+  $("profileSettingsBtn").addEventListener("click", () => showSettingsView("profile"));
   $("editProfileBtn").addEventListener("click", startEditProfile);
   $("logoutBtn").addEventListener("click", logout);
   $("profUploads").addEventListener("click", () => { if (!state.profile || state.profile.mode === "guest") { requireLogin("uploads"); return; } startUploadFlow(); });
@@ -833,10 +850,49 @@ function wire() {
   $("avatarRandom").addEventListener("click", () => { state.tempAvatar = Math.floor(Math.random() * AVATAR_GRADS.length); renderAvatarPicker(); renderAvatars(); });
   $("usernameInput").addEventListener("input", () => { renderAvatarPicker(); renderAvatars(); });
   $("setupContinue").addEventListener("click", setupContinue);
+  // settings page
+  $("settingsBack").addEventListener("click", settingsGoBack);
+  $("subBack").addEventListener("click", closeSettingsSub);
+  $("phoneSettingsRow").addEventListener("click", clearPhoneCache);
+  $("autoUpdateRow").addEventListener("click", toggleAutoUpdate);
+  $("familyRow").addEventListener("click", toggleFamily);
+  $("blockedRow").addEventListener("click", () => openListPage("Blocked Users", [], "No blocked users yet. When you block a user, they’ll appear here.", "settings"));
+  $("privacyRow").addEventListener("click", () => { privacyArm = false; $("privacyDeleteBtn").textContent = "Delete my profile & data"; openSettingsSub("subPrivacy", "Privacy and data"); });
+  $("promoRow").addEventListener("click", () => openSettingsSub("subPromo", "Promo Code"));
+  $("infoRow").addEventListener("click", () => openSettingsSub("subInfo", "Information"));
+  $("helpRow").addEventListener("click", () => openSettingsSub("subHelp", "Help"));
+  $("promoApply").addEventListener("click", () => {
+    const code = $("promoInput").value.trim().toUpperCase();
+    const msg = $("promoMsg");
+    if (code.length < 4) { msg.textContent = "Enter a valid promo code."; return; }
+    saveJSON("wall4u_promo", code);
+    msg.textContent = "✓ Promo applied: " + code;
+    showToast("Promo code applied");
+  });
+  $("feedbackSend").addEventListener("click", () => {
+    const t = $("feedbackInput").value.trim();
+    if (t.length < 5) { showToast("Write a little feedback first"); return; }
+    const arr = loadJSON("wall4u_feedback", []);
+    arr.unshift({ text: t, at: Date.now() });
+    saveJSON("wall4u_feedback", arr);
+    $("feedbackInput").value = "";
+    showToast("Thanks! Feedback saved");
+  });
+  $("privacyDeleteBtn").addEventListener("click", () => {
+    if (!privacyArm) { privacyArm = true; $("privacyDeleteBtn").textContent = "Tap again to confirm delete"; return; }
+    ["wall4u_profile", "wall4u_accounts", "wall4u_history", "wall4u_downloads", "wall4u_collections", "wall4u_uploads"].forEach(k => localStorage.removeItem(k));
+    state.profile = null; state.history = []; state.downloads = []; state.collections = []; state.uploads = [];
+    privacyArm = false;
+    renderAvatars();
+    showHome();
+    showAuthGate(false);
+    showToast("Your profile & data were deleted");
+  });
   $("searchInput").addEventListener("input", e => runSearch(e.target.value));
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
-      if ($("zoomView").classList.contains("open")) closeZoom();
+      if ($("settingsView") && !$("settingsView").classList.contains("hidden")) settingsGoBack();
+      else if ($("zoomView").classList.contains("open")) closeZoom();
       else if ($("shareSheet").classList.contains("open")) closeShareSheet();
       else if ($("actionSheet").classList.contains("open") || $("settingsPanel").classList.contains("open")) { closeSheet(); closeSettings(); }
       else if (state.adjust.on) setAdjust(false);
@@ -981,6 +1037,7 @@ function showProfile() {
   renderProfile();
   $("homeView").classList.add("hidden");
   $("categoryView").classList.add("hidden");
+  $("settingsView").classList.add("hidden");
   $("profileView").classList.remove("hidden");
   $("avatarBtn").style.display = "none";
   window.scrollTo({ top: 0 });
@@ -1012,6 +1069,7 @@ function openListPage(title, imgs, emptyMsg, backTarget) {
   bindCards(g, imgs);
   $("homeView").classList.add("hidden");
   $("profileView").classList.add("hidden");
+  $("settingsView").classList.add("hidden");
   $("categoryView").classList.remove("hidden");
   window.scrollTo({ top: 0 });
 }
@@ -1042,6 +1100,7 @@ function openCollections() {
   }));
   $("homeView").classList.add("hidden");
   $("profileView").classList.add("hidden");
+  $("settingsView").classList.add("hidden");
   $("categoryView").classList.remove("hidden");
   window.scrollTo({ top: 0 });
 }
@@ -1110,6 +1169,73 @@ function initSplash() {
   };
   splash.addEventListener("click", finish);
   setTimeout(finish, 1750);
+}
+
+// ---------- settings page (Zedge-style) ----------
+function removeFromCollection() {
+  const img = state.current; if (!img) return;
+  const removed = [];
+  state.collections.forEach(c => {
+    if (c.ids.includes(img.id)) { c.ids = c.ids.filter(x => x !== img.id); removed.push(c.name); }
+  });
+  if (!removed.length) { showToast("Not in any collection"); return; }
+  saveJSON("wall4u_collections", state.collections);
+  showToast(`Removed from ${removed.join(", ")}`);
+}
+let privacyArm = false;
+function updateSwitches() {
+  $("autoUpdateSwitch").classList.toggle("on", state.settings.autoUpdate !== false);
+  $("familySwitch").classList.toggle("on", state.settings.family !== false);
+}
+function showSettingsView(from) {
+  state.settingsBack = from || "profile";
+  closeDrawer();
+  $("homeView").classList.add("hidden");
+  $("categoryView").classList.add("hidden");
+  $("profileView").classList.add("hidden");
+  $("settingsView").classList.remove("hidden");
+  $("settingsSub").classList.add("hidden");
+  $("settingsMain").classList.remove("hidden");
+  document.querySelectorAll(".set-sub").forEach(e => e.classList.add("hidden"));
+  updateSwitches();
+  window.scrollTo({ top: 0 });
+}
+function closeSettingsSub() {
+  $("settingsSub").classList.add("hidden");
+  $("settingsMain").classList.remove("hidden");
+  document.querySelectorAll(".set-sub").forEach(e => e.classList.add("hidden"));
+}
+function openSettingsSub(id, title) {
+  $("settingsMain").classList.add("hidden");
+  $("settingsSub").classList.remove("hidden");
+  document.querySelectorAll(".set-sub").forEach(e => e.classList.toggle("hidden", e.id !== id));
+  $("subTitle").textContent = title;
+  window.scrollTo({ top: 0 });
+}
+function settingsGoBack() {
+  if (!$("settingsSub").classList.contains("hidden")) { closeSettingsSub(); return; }
+  if (state.settingsBack === "home") showHome(); else showProfile();
+}
+async function clearPhoneCache() {
+  try {
+    if (window.caches) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    showToast("App cache cleared — storage freed");
+  } catch (e) { showToast("Cache clear not supported here"); }
+}
+function toggleAutoUpdate() {
+  state.settings.autoUpdate = state.settings.autoUpdate === false;
+  saveSettings(); updateSwitches();
+  if (state.settings.autoUpdate) { startAuto(); showToast("Auto Update Wallpaper on"); }
+  else { clearInterval(state.autoTimer); showToast("Auto Update Wallpaper off"); }
+}
+function toggleFamily() {
+  state.settings.family = state.settings.family === false;
+  saveSettings(); updateSwitches();
+  showToast(state.settings.family ? "Family filter on — refreshing…" : "Family filter off — refreshing…");
+  setTimeout(() => location.reload(), 650);
 }
 
 // ---------- init ----------

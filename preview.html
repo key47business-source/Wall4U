@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Wall4U 4K — 4K Wallpapers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%AB%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20270107">
+<link rel="stylesheet" href="styles.css?v=20270108">
 </head>
 <body>
 <!-- SPLASH : launch animation (example — replaced later) -->
@@ -117,7 +117,7 @@
     <div class="prof-head">
       <button class="backbtn" id="profileBack" aria-label="Back to home"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
       <h2>My Wall4U</h2>
-      <button class="hbtn" id="profileSettingsBtn" aria-label="Settings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></button>
+      <button class="hbtn" id="profileSettingsBtn" aria-label="Settings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
     <div class="prof-id">
       <div class="avatar avatar-lg" id="profileAvatar">W</div>
@@ -141,6 +141,59 @@
       <button class="prof-row" id="profPurchases"><span class="prof-ic"><span style="width:26px;height:26px;border-radius:50%;background:#f59e0b;color:#111;display:grid;place-items:center;font-weight:900;font-size:13px">Z</span></span><span><b>Purchases</b></span></button>
     </nav>
     <button class="set-reset" id="logoutBtn">Log out / switch account</button>
+  </main>
+
+  <!-- SETTINGS PAGE : Zedge-style list (gear on profile opens this) -->
+  <main class="view hidden" id="settingsView">
+    <div id="settingsMain">
+      <div class="prof-head">
+        <button class="backbtn" id="settingsBack" aria-label="Back"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+        <h2>Settings</h2>
+      </div>
+      <nav class="prof-list">
+        <button class="prof-row" id="phoneSettingsRow"><span><b>Phone settings</b><small>Clear search history, free up space, and more</small></span></button>
+        <div class="prof-row set-row" id="autoUpdateRow" role="button" tabindex="0" aria-label="Toggle auto update wallpaper"><span><b>Auto Update Wallpaper</b><small>Enable Wall4U’s automatic wallpaper refresh. Download at least two wallpapers</small></span><span class="switch on" id="autoUpdateSwitch"></span></div>
+        <div class="prof-row set-row" id="familyRow" role="button" tabindex="0" aria-label="Toggle family filter"><span><b>Family filter</b><small>Select to enable family-friendly browsing</small></span><span class="switch on" id="familySwitch"></span></div>
+        <button class="prof-row" id="blockedRow"><span><b>Blocked Users</b><small>View the list of users you have blocked</small></span></button>
+        <button class="prof-row" id="privacyRow"><span><b>Privacy and data</b><small>Control how Wall4U personalizes advertisements and content</small></span></button>
+        <button class="prof-row" id="promoRow"><span><b>Promo Code</b><small>If you have a promo code enter it here</small></span></button>
+        <button class="prof-row" id="infoRow"><span><b>Information</b><small>Learn more about Wall4U and terms of usage</small></span></button>
+        <button class="prof-row" id="helpRow"><span><b>Help</b><small>Get answers to Frequently Asked Questions or leave feedback about our app</small></span></button>
+      </nav>
+    </div>
+    <div id="settingsSub" class="hidden">
+      <div class="prof-head">
+        <button class="backbtn" id="subBack" aria-label="Back to settings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+        <h2 id="subTitle">Settings</h2>
+      </div>
+      <div class="set-sub hidden" id="subBlocked">
+        <p>No blocked users yet.</p>
+        <p>When you block a user, they’ll appear here.</p>
+      </div>
+      <div class="set-sub hidden" id="subPrivacy">
+        <p>Your profile, favorites, downloads, collections and uploads are stored only on this device in the web preview. Wall4U does not track you, and passwords are never stored.</p>
+        <p>Personalization currently means only on-device things like Recent Activity and your theme choices.</p>
+        <button class="set-reset" id="privacyDeleteBtn">Delete my profile &amp; data</button>
+      </div>
+      <div class="set-sub hidden" id="subPromo">
+        <label class="set-label" for="promoInput">Promo code</label>
+        <input class="set-input" id="promoInput" placeholder="Enter code" autocomplete="off">
+        <p class="auth-err" id="promoMsg"></p>
+        <button class="auth-btn primary" id="promoApply">Apply code</button>
+      </div>
+      <div class="set-sub hidden" id="subInfo">
+        <p><b>Wall4U 4K</b> — high-quality wallpapers across 30 categories, refreshed with a random hero pick on every launch.</p>
+        <p>Version 1.1 (web). Wallpapers are served from the Wall4U CDN for personal use. Set a wallpaper by downloading it and choosing “Set as wallpaper” from your gallery.</p>
+      </div>
+      <div class="set-sub hidden" id="subHelp">
+        <p><b>How do I download?</b><br>Open any wallpaper and tap Download.</p>
+        <p><b>How do I set it?</b><br>Open a wallpaper, tap More (•••) → Set Wallpaper, then choose it from your gallery/downloads.</p>
+        <p><b>Why can’t I upload as guest?</b><br>Uploads need a real account — log in with Google, Facebook or Email from your profile.</p>
+        <label class="set-label" for="feedbackInput">Leave feedback</label>
+        <textarea class="set-input" id="feedbackInput" rows="4" placeholder="Tell us what to fix or build next…"></textarea>
+        <button class="auth-btn primary" id="feedbackSend">Send feedback</button>
+      </div>
+    </div>
   </main>
 
   <!-- FULL-SCREEN PREVIEW MODAL : phone-wallpaper frame + in-category slider -->
@@ -213,6 +266,7 @@
       <button data-act="zoom"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg></span> View Full Size</button>
       <button data-act="save"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> Save to Media Folder</button>
       <button data-act="collect"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span> Add to Collection</button>
+      <button data-act="remove-collect"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span> Remove from Collection</button>
       <button data-act="share"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></svg></span> Share</button>
     </nav>
   </div>
@@ -236,7 +290,7 @@
   <!-- SETTINGS PANEL -->
   <div id="settingsPanel" role="dialog" aria-label="Settings">
     <div class="settings-head">
-      <h3>Settings</h3>
+      <h3>Theme</h3>
       <button id="closeSettings" aria-label="Close settings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="set-group">
@@ -288,7 +342,7 @@
       <button class="navbtn primary" id="drawerHome"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg> Categories</button>
       <button class="navbtn" id="drawerRandom"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.2-1.6l6.1-8.8c.7-1 1.9-1.6 3.2-1.6H22"/><path d="m18 22 4-4-4-4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/></svg> Surprise Me (Random 4K)</button>
       <button class="navbtn" id="drawerFavs"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.7 0-3 .9-4 2-1-1.1-2.3-2-4-2A5.5 5.5 0 0 0 3 8.5c0 2.3 1.5 4.05 3 5.5v.5l5 4.5 5-4.5Z"/></svg> Favorites <span class="nav-count" id="favCount">0</span></button>
-      <button class="navbtn" id="drawerSettings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Settings</button>
+      <button class="navbtn" id="drawerSettings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Theme</button>
     </nav>
     <div class="drawer-info">
       <p class="label">App Info</p>
@@ -305,7 +359,7 @@
   <input type="file" id="uploadInput" accept="image/*" multiple hidden>
 
 </div>
-<script src="app.js?v=20270107"></script>
+<script src="app.js?v=20270108"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
