@@ -29,6 +29,19 @@ const state = {
   adjust: { on: false, x: 0, y: 0, s: 1, bright: 100, contrast: 100, sat: 100 },
   parallax: false,
   zoom: { x: 0, y: 0, s: 1, baseW: 0, baseH: 0 },
+  profile: (() => { try { return JSON.parse(localStorage.getItem("wall4u_profile") || "null"); } catch (e) { return null; } })(),
+  history: [],
+  downloads: [],
+  collections: [],
+  uploads: [],
+  backTarget: "home",
+  pendingAfterLogin: null,
+  requireAccount: false,
+  authMode: "guest",
+  authEmail: "",
+  emailMode: "signin",
+  tempAvatar: 0,
+  editingProfile: false,
 };
 
 // image fallback: thumbnail 403/404 -> full-size URL -> cache-busted retry (kills black cards)
@@ -289,13 +302,18 @@ function openCategory(id) {
   const g = $("catGrid");
   g.innerHTML = imgs.map(img => wpCard(img)).join("");
   bindCards(g, imgs);
+  state.backTarget = "home";
   $("homeView").classList.add("hidden");
+  $("profileView").classList.add("hidden");
   $("categoryView").classList.remove("hidden");
   window.scrollTo({ top: 0 });
 }
 function showHome() {
+  state.backTarget = "home";
   $("categoryView").classList.add("hidden");
+  $("profileView").classList.add("hidden");
   $("homeView").classList.remove("hidden");
+  $("avatarBtn").style.display = "";
   window.scrollTo({ top: 0 });
 }
 
@@ -304,6 +322,7 @@ function openAt(list, index) {
   state.modalList = list && list.length ? list : state.imgs;
   state.modalIndex = Math.max(0, Math.min(index || 0, state.modalList.length - 1));
   state.current = state.modalList[state.modalIndex];
+  if (state.current) recordHistory(state.current.id);
   $("previewModal").classList.add("open");
   document.body.style.overflow = "hidden";
   renderModalImage(0);
@@ -416,10 +435,10 @@ async function download() {
     a.download = `wall4u-${img.id}.${["jpg","jpeg","png","webp"].includes(ext) ? ext : "jpg"}`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    showToast("Download started");
+    showToast("Download started"); recordDownload(img.id);
   } catch (e) {
     window.open(img.full_url, "_blank", "noopener");
-    showToast("Opened full-size image — long-press / save from the new tab");
+    showToast("Opened full-size image — long-press / save from the new tab"); recordDownload(img.id);
   }
 }
 function shareLinkFor(img) {
@@ -535,17 +554,10 @@ function toggleFav() {
   else { state.favs.add(id); showToast("Added to Favorites"); }
   saveFavs(); updateFavBtn();
 }
-function openFavorites() {
+function openFavorites(backTarget) {
   closeDrawer();
   const imgs = state.imgs.filter(i => state.favs.has(i.id));
-  $("detailCategoryTitle").textContent = "Favorites";
-  $("detailCategoryCount").textContent = `${imgs.length} saved wallpapers`;
-  const g = $("catGrid");
-  g.innerHTML = imgs.length ? imgs.map(img => wpCard(img)).join("") : `<p class="set-note" style="grid-column:1/-1">No favorites yet — open any wallpaper and tap the heart.</p>`;
-  bindCards(g, imgs);
-  $("homeView").classList.add("hidden");
-  $("categoryView").classList.remove("hidden");
-  window.scrollTo({ top: 0 });
+  openListPage("Favorites", imgs, "No favorites yet — open any wallpaper and tap the heart.", backTarget || "home");
 }
 
 // ---------- 3D parallax ----------
@@ -612,6 +624,7 @@ function sheetAction(act) {
     case "adjust": closeSheet(); setAdjust(true); showToast("Adjust: drag to pan, pinch to zoom"); break;
     case "zoom": openZoom(); break;
     case "save": closeSheet(); download(); break;
+    case "collect": closeSheet(); addToCollection(); break;
     case "share": closeSheet(); shareCurrent(); break;
   }
 }
@@ -711,7 +724,7 @@ function wire() {
   $("drawerHome").addEventListener("click", () => { closeDrawer(); showHome(); });
   $("drawerRandom").addEventListener("click", surprise);
   $("logoHome").addEventListener("click", showHome);
-  $("backToHome").addEventListener("click", showHome);
+  $("backToHome").addEventListener("click", () => { if (state.backTarget === "profile") showProfile(); else showHome(); });
   $("prevSlide").addEventListener("click", () => goToSlide(state.slide - 1));
   $("nextSlide").addEventListener("click", () => goToSlide(state.slide + 1));
   $("closeModal").addEventListener("click", closePreview);
@@ -792,6 +805,34 @@ function wire() {
     if (Math.abs(diff) > 45) modalStep(diff > 0 ? 1 : -1);
   }, { passive: true });
   $("themeToggle").addEventListener("click", toggleTheme);
+  // profile + auth + uploads
+  $("avatarBtn").addEventListener("click", () => { if (state.profile) showProfile(); else showAuthGate(false); });
+  $("profileBack").addEventListener("click", showHome);
+  $("profileSettingsBtn").addEventListener("click", openSettings);
+  $("editProfileBtn").addEventListener("click", startEditProfile);
+  $("logoutBtn").addEventListener("click", logout);
+  $("profUploads").addEventListener("click", () => { if (!state.profile || state.profile.mode === "guest") { requireLogin("uploads"); return; } startUploadFlow(); });
+  $("profDownloads").addEventListener("click", openDownloads);
+  $("profFavs").addEventListener("click", () => openFavorites("profile"));
+  $("profCollections").addEventListener("click", openCollections);
+  $("profPurchases").addEventListener("click", () => openListPage("Purchases", [], "No purchases yet — paid packs and credits will appear here with the accounts update.", "profile"));
+  $("uploadInput").addEventListener("change", e => { handleUploadFiles(e.target.files); e.target.value = ""; });
+  $("authGoogle").addEventListener("click", () => openSetup("google", ""));
+  $("authFacebook").addEventListener("click", () => openSetup("facebook", ""));
+  $("authGuest").addEventListener("click", () => openSetup("guest", ""));
+  $("authGateBack").addEventListener("click", () => { state.pendingAfterLogin = null; hideAuth(); if (state.profile) showProfile(); else showHome(); });
+  $("authEmailBtn").addEventListener("click", () => showAuthPanel("email"));
+  $("emailBack").addEventListener("click", () => showAuthPanel("gate"));
+  document.querySelectorAll("#emailModeSeg button").forEach(b => b.addEventListener("click", () => {
+    state.emailMode = b.dataset.emode;
+    document.querySelectorAll("#emailModeSeg button").forEach(x => x.classList.toggle("on", x === b));
+    $("emailError").textContent = "";
+  }));
+  $("emailContinue").addEventListener("click", emailContinue);
+  $("setupBack").addEventListener("click", () => { if (state.editingProfile) { hideAuth(); showProfile(); } else if (state.authMode === "email") showAuthPanel("email"); else showAuthPanel("gate"); });
+  $("avatarRandom").addEventListener("click", () => { state.tempAvatar = Math.floor(Math.random() * AVATAR_GRADS.length); renderAvatarPicker(); renderAvatars(); });
+  $("usernameInput").addEventListener("input", () => { renderAvatarPicker(); renderAvatars(); });
+  $("setupContinue").addEventListener("click", setupContinue);
   $("searchInput").addEventListener("input", e => runSearch(e.target.value));
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
@@ -806,8 +847,275 @@ function wire() {
   });
 }
 
+// ---------- profile, auth, splash ----------
+function loadJSON(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v == null ? fallback : v; } catch (e) { return fallback; } }
+function saveJSON(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+const AVATAR_GRADS = ["#8b5cf6,#ec4899", "#10b981,#06b6d4", "#f59e0b,#ef4444", "#3b82f6,#8b5cf6", "#ec4899,#f59e0b", "#06b6d4,#10b981", "#ef4444,#f43f5e", "#6366f1,#06b6d4"];
+function avatarBg(idx) { return `linear-gradient(135deg,${AVATAR_GRADS[((idx || 0) % AVATAR_GRADS.length + AVATAR_GRADS.length) % AVATAR_GRADS.length]})`; }
+function renderAvatars() {
+  const p = state.profile;
+  const letter = p && p.username ? p.username.trim().charAt(0).toUpperCase() || "W" : "W";
+  const bg = avatarBg(p ? p.avatar : state.tempAvatar);
+  const btn = $("avatarBtn"); if (btn) { btn.style.background = bg; const l = $("avatarBtnLetter"); if (l) l.textContent = letter; }
+  const pa = $("profileAvatar"); if (pa) { pa.textContent = letter; pa.style.background = bg; }
+}
+function renderAvatarPicker() {
+  const letter = ($("usernameInput").value.trim().charAt(0) || "W").toUpperCase();
+  $("avatarPicker").innerHTML = AVATAR_GRADS.map((g, i) =>
+    `<button type="button" class="avatar-pick ${i === state.tempAvatar ? "on" : ""}" data-avatar="${i}" style="background:linear-gradient(135deg,${g})">${esc(letter)}</button>`).join("");
+  document.querySelectorAll("#avatarPicker .avatar-pick").forEach(b => b.addEventListener("click", () => { state.tempAvatar = +b.dataset.avatar; renderAvatarPicker(); renderAvatars(); }));
+  const pv = $("setupAvatarPreview"); pv.textContent = letter; pv.style.background = avatarBg(state.tempAvatar);
+}
+function showAuthPanel(which) {
+  $("authGate").classList.toggle("hidden", which !== "gate");
+  $("authEmail").classList.toggle("hidden", which !== "email");
+  $("authSetup").classList.toggle("hidden", which !== "setup");
+}
+function hideAuth() { $("authOverlay").classList.add("hidden"); }
+function showAuthGate(requireAccount) {
+  state.requireAccount = !!requireAccount;
+  $("authOverlay").classList.remove("hidden");
+  showAuthPanel("gate");
+  $("authGuest").style.display = requireAccount ? "none" : "";
+  $("authGateBack").style.display = requireAccount ? "" : "none";
+  $("authGateNote").textContent = requireAccount
+    ? "Log in with Google, Facebook or Email to upload. Guests can browse, favorite and download."
+    : "Web preview: your profile is saved on this device until the Android accounts launch.";
+}
+function requireLogin(action) {
+  if (state.profile && state.profile.mode !== "guest") return true;
+  state.pendingAfterLogin = action;
+  showAuthGate(true);
+  showToast("Log in to continue");
+  return false;
+}
+function openSetup(mode, email) {
+  state.authMode = mode; state.authEmail = email || ""; state.editingProfile = false;
+  $("setupTitle").textContent = "Choose your profile";
+  $("setupContinue").textContent = "Start using Wall4U";
+  $("setupError").textContent = "";
+  const accounts = loadJSON("wall4u_accounts", {});
+  const known = state.authEmail && accounts[state.authEmail];
+  const preset = known || null;
+  $("usernameInput").value = preset ? (preset.username || "") : "Wall" + Math.floor(1000 + Math.random() * 9000);
+  state.tempAvatar = preset && typeof preset.avatar === "number" ? preset.avatar : Math.floor(Math.random() * AVATAR_GRADS.length);
+  $("authOverlay").classList.remove("hidden");
+  showAuthPanel("setup");
+  renderAvatarPicker(); renderAvatars();
+}
+function startEditProfile() {
+  const p = state.profile; if (!p) return;
+  state.editingProfile = true; state.authMode = p.mode; state.authEmail = p.email || "";
+  $("setupTitle").textContent = "Edit profile";
+  $("setupContinue").textContent = "Save profile";
+  $("setupError").textContent = "";
+  $("usernameInput").value = p.username || "";
+  state.tempAvatar = p.avatar || 0;
+  $("authOverlay").classList.remove("hidden");
+  showAuthPanel("setup");
+  renderAvatarPicker(); renderAvatars();
+}
+function finishAuthDirect() {
+  hideAuth(); renderAvatars(); renderProfile();
+  if (state.pendingAfterLogin === "uploads" && state.profile && state.profile.mode !== "guest") startUploadFlow();
+  state.pendingAfterLogin = null;
+}
+function setupContinue() {
+  const username = $("usernameInput").value.trim();
+  if (username.length < 3) { $("setupError").textContent = "Pick a username with at least 3 characters."; return; }
+  const wasEditing = state.editingProfile;
+  state.profile = { mode: state.authMode, email: state.authEmail || "", username, avatar: state.tempAvatar };
+  saveJSON("wall4u_profile", state.profile);
+  if (state.profile.mode === "email" && state.profile.email) {
+    const a = loadJSON("wall4u_accounts", {});
+    a[state.profile.email] = { username, avatar: state.tempAvatar };
+    saveJSON("wall4u_accounts", a);
+  }
+  state.editingProfile = false;
+  hideAuth(); renderAvatars(); renderProfile();
+  showToast(wasEditing ? "Profile saved" : "Welcome, " + username);
+  if (!wasEditing && state.pendingAfterLogin === "uploads" && state.profile.mode !== "guest") startUploadFlow();
+  else if (!wasEditing) state.pendingAfterLogin = null;
+  if (wasEditing) showProfile();
+}
+function emailContinue() {
+  const email = $("emailInput").value.trim().toLowerCase();
+  const pass = $("passwordInput").value;
+  const err = $("emailError");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Enter a valid email address."; return; }
+  if (pass.length < 6) { err.textContent = "Password must be at least 6 characters."; return; }
+  const accounts = loadJSON("wall4u_accounts", {});
+  if (state.emailMode === "signup") {
+    if (accounts[email]) { err.textContent = "An account with this email already exists — switch to Sign in."; return; }
+    err.textContent = "";
+    openSetup("email", email);
+    return;
+  }
+  if (!accounts[email]) { err.textContent = "No account found for this email yet — tap Create account."; return; }
+  state.profile = { mode: "email", email, username: accounts[email].username || email.split("@")[0], avatar: accounts[email].avatar || 0 };
+  saveJSON("wall4u_profile", state.profile);
+  err.textContent = "";
+  finishAuthDirect();
+  showToast("Welcome back, " + state.profile.username);
+}
+function logout() {
+  state.profile = null;
+  state.pendingAfterLogin = null;
+  localStorage.removeItem("wall4u_profile");
+  renderAvatars();
+  showHome();
+  showAuthGate(false);
+}
+function recordHistory(id) {
+  if (!id) return;
+  state.history = [id, ...state.history.filter(x => x !== id)].slice(0, 18);
+  saveJSON("wall4u_history", state.history);
+}
+function recordDownload(id) {
+  if (!id || !state.imgs.some(i => i.id === id)) return;
+  state.downloads = [id, ...state.downloads.filter(x => x !== id)].slice(0, 60);
+  saveJSON("wall4u_downloads", state.downloads);
+}
+function showProfile() {
+  closeDrawer();
+  renderProfile();
+  $("homeView").classList.add("hidden");
+  $("categoryView").classList.add("hidden");
+  $("profileView").classList.remove("hidden");
+  $("avatarBtn").style.display = "none";
+  window.scrollTo({ top: 0 });
+}
+function renderProfile() {
+  const p = state.profile;
+  $("profileUsername").textContent = p ? p.username : "Guest";
+  $("profileMode").textContent = p ? (p.mode === "guest" ? "Guest" : p.mode === "email" ? "Email account" : p.mode === "google" ? "Google account" : "Facebook account") : "Guest";
+  $("profFollowers").textContent = "0";
+  $("profFollowing").textContent = "0";
+  $("uploadsCount").textContent = state.uploads.length ? String(state.uploads.length) : "";
+  $("downloadsCount").textContent = state.downloads.length ? String(state.downloads.length) : "";
+  $("favsCount").textContent = state.favs.size ? String(state.favs.size) : "";
+  $("collectionsCount").textContent = state.collections.length ? String(state.collections.length) : "";
+  const byId = {}; state.imgs.forEach(i => { byId[i.id] = i; });
+  let list = state.history.map(id => byId[id]).filter(Boolean).slice(0, 6);
+  if (!list.length && state.imgs.length) list = state.imgs.slice(0, 3);
+  $("recentGrid").innerHTML = list.map(img =>
+    `<button data-recent="${esc(img.id)}" aria-label="${esc(img.title)}"><img src="${esc(img.thumb_url || img.full_url)}" onerror="imgErr(this)" alt="${esc(img.title)}" loading="lazy" decoding="async"></button>`).join("");
+  $("recentGrid").querySelectorAll("[data-recent]").forEach((b, i) => b.addEventListener("click", () => openPreview(list[i], list)));
+  renderAvatars();
+}
+function openListPage(title, imgs, emptyMsg, backTarget) {
+  state.backTarget = backTarget || "home";
+  $("detailCategoryTitle").textContent = title;
+  $("detailCategoryCount").textContent = imgs.length ? `${imgs.length} wallpapers` : "";
+  const g = $("catGrid");
+  g.innerHTML = imgs.length ? imgs.map(img => wpCard(img)).join("") : `<p class="set-note" style="grid-column:1/-1">${esc(emptyMsg || "")}</p>`;
+  bindCards(g, imgs);
+  $("homeView").classList.add("hidden");
+  $("profileView").classList.add("hidden");
+  $("categoryView").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+}
+function openDownloads() {
+  const byId = {}; state.imgs.forEach(i => { byId[i.id] = i; });
+  const imgs = state.downloads.map(id => byId[id]).filter(Boolean);
+  openListPage("Downloads", imgs, "No downloads yet — open a wallpaper and tap Download.", "profile");
+}
+function openCollections() {
+  if (!state.collections.length) { openListPage("Collections", [], "No collections yet — open a wallpaper, tap More (•••) and choose Add to Collection.", "profile"); return; }
+  state.backTarget = "profile";
+  $("detailCategoryTitle").textContent = "Collections";
+  $("detailCategoryCount").textContent = `${state.collections.length} collections`;
+  const byId = {}; state.imgs.forEach(i => { byId[i.id] = i; });
+  const g = $("catGrid");
+  g.innerHTML = state.collections.map((c, ci) => {
+    const first = byId[c.ids[0]];
+    return `<button class="cat-card" data-col="${ci}">${first ? `<img src="${esc(first.full_url)}" onerror="imgErr(this)" alt="" loading="lazy" decoding="async"><div class="scrim"></div>` : ""}<div class="txt"><h3>${esc(c.name)}</h3><p>${c.ids.length} wallpapers</p></div></button>`;
+  }).join("");
+  g.querySelectorAll("img").forEach(img => {
+    if (img.complete && img.naturalWidth > 0) img.classList.add("loaded");
+    else img.addEventListener("load", () => img.classList.add("loaded"), { once: true });
+  });
+  g.querySelectorAll("[data-col]").forEach(b => b.addEventListener("click", () => {
+    const c = state.collections[+b.dataset.col];
+    const imgs = c.ids.map(id => byId[id]).filter(Boolean);
+    openListPage(c.name, imgs, "This collection is empty.", "profile");
+  }));
+  $("homeView").classList.add("hidden");
+  $("profileView").classList.add("hidden");
+  $("categoryView").classList.remove("hidden");
+  window.scrollTo({ top: 0 });
+}
+function addToCollection() {
+  const img = state.current; if (!img) return;
+  let col = state.collections.find(c => c.name === "My Collection");
+  if (!col) { col = { name: "My Collection", ids: [] }; state.collections.unshift(col); }
+  if (col.ids.includes(img.id)) { showToast("Already in My Collection"); return; }
+  col.ids.unshift(img.id);
+  saveJSON("wall4u_collections", state.collections);
+  showToast("Added to My Collection");
+}
+function openUploads() {
+  openListPage("Uploads", state.uploads, "No uploads yet — tap Uploads in your profile to add photos from this device.", "profile");
+}
+function startUploadFlow() { $("uploadInput").click(); }
+function downscaleImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const max = 900;
+        const sc = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const w = Math.max(1, Math.round(im.naturalWidth * sc)), h = Math.max(1, Math.round(im.naturalHeight * sc));
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(im, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL("image/jpeg", 0.85));
+      } catch (e) { reject(e); }
+    };
+    im.onerror = reject;
+    im.src = url;
+  });
+}
+async function handleUploadFiles(files) {
+  const list = [...(files || [])].filter(f => f.type.startsWith("image/"));
+  if (!list.length) return;
+  showToast(`Adding ${list.length} ${list.length === 1 ? "photo" : "photos"}…`);
+  for (const f of list) {
+    try {
+      const dataUrl = await downscaleImage(f);
+      state.uploads.unshift({ id: "upload-" + Date.now() + "-" + Math.floor(Math.random() * 1e6), title: (f.name.replace(/\.[^.]+$/, "") || "My upload").slice(0, 40), category: "uploads", thumb_url: dataUrl, full_url: dataUrl, tags: [], colors: [] });
+    } catch (e) { /* skip unreadable file */ }
+  }
+  state.uploads = state.uploads.slice(0, 20);
+  try { saveJSON("wall4u_uploads", state.uploads); showToast("Uploads added"); }
+  catch (e) { showToast("Storage full — uploads shown for this session only"); }
+  openUploads();
+}
+function initProfileData() {
+  state.history = loadJSON("wall4u_history", []);
+  state.downloads = loadJSON("wall4u_downloads", []);
+  state.collections = loadJSON("wall4u_collections", []);
+  state.uploads = loadJSON("wall4u_uploads", []);
+  renderAvatars();
+}
+function initSplash() {
+  const splash = $("splash");
+  let done = false;
+  const finish = () => {
+    if (done) return; done = true;
+    splash.classList.add("done");
+    setTimeout(() => { splash.style.display = "none"; }, 500);
+    if (!state.profile) showAuthGate(false);
+  };
+  splash.addEventListener("click", finish);
+  setTimeout(finish, 1750);
+}
+
 // ---------- init ----------
 applySettings();
 saveFavs();
 load();
 wire();
+initProfileData();
+initSplash();

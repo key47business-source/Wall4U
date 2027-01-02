@@ -5,9 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Wall4U 4K — 4K Wallpapers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%AB%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20270105">
+<link rel="stylesheet" href="styles.css?v=20270107">
 </head>
 <body>
+<!-- SPLASH : launch animation (example — replaced later) -->
+<div id="splash" aria-hidden="true">
+  <div class="splash-blob b1"></div><div class="splash-blob b2"></div>
+  <div class="splash-inner">
+    <div class="splash-logo">Wall<span>4U</span><b>4K</b></div>
+    <div class="splash-bar"><i></i></div>
+    <p>4K Wallpapers</p>
+  </div>
+</div>
+
+<!-- AUTH : first launch sign in / sign up / guest, then pick username + avatar -->
+<div id="authOverlay" class="hidden">
+  <div class="auth-panel" id="authGate">
+    <button class="auth-back" id="authGateBack" aria-label="Back" style="display:none"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+    <div class="auth-logo">Wall<span>4U</span></div>
+    <h2>Log In for the Full Experience</h2>
+    <p>Make sure you get all the latest and greatest wallpapers first. We’ll also keep all your downloads and favorites in one place.</p>
+    <button id="authGoogle" class="auth-btn google"><span class="g-logo" style="color:#4285F4">G</span> Continue with Google</button>
+    <button id="authFacebook" class="auth-btn facebook"><span class="f-logo">f</span> Continue with Facebook</button>
+    <button id="authEmailBtn" class="auth-btn dark"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg> Continue with Email</button>
+    <button id="authGuest" class="auth-btn ghost">Continue as Guest</button>
+    <p class="auth-note" id="authGateNote">Web preview: your profile is saved on this device until the Android accounts launch.</p>
+  </div>
+  <div class="auth-panel hidden" id="authEmail">
+    <button class="auth-back" id="emailBack" aria-label="Back"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+    <h2 id="emailTitle">Continue with Email</h2>
+    <div class="seg" id="emailModeSeg">
+      <button data-emode="signin" class="on">Sign in</button>
+      <button data-emode="signup">Create account</button>
+    </div>
+    <label>Email<input id="emailInput" type="email" autocomplete="email" placeholder="you@example.com"></label>
+    <label>Password<input id="passwordInput" type="password" autocomplete="current-password" placeholder="At least 6 characters"></label>
+    <p class="auth-err" id="emailError"></p>
+    <button id="emailContinue" class="auth-btn primary">Continue</button>
+    <p class="auth-note">On this web preview your password never leaves the page — only your email, username and avatar are saved on this device.</p>
+  </div>
+  <div class="auth-panel hidden" id="authSetup">
+    <button class="auth-back" id="setupBack" aria-label="Back"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+    <h2 id="setupTitle">Choose your profile</h2>
+    <p>This name and avatar appear as your profile in Wall4U.</p>
+    <div class="avatar avatar-xl" id="setupAvatarPreview">W</div>
+    <label>Username<input id="usernameInput" maxlength="24" autocomplete="username" placeholder="Your username"></label>
+    <p class="set-label" style="color:#9aa0aa;margin-top:18px">Avatar</p>
+    <div id="avatarPicker" class="avatar-grid"></div>
+    <button id="avatarRandom" class="auth-btn ghost">Random avatar</button>
+    <p class="auth-err" id="setupError"></p>
+    <button id="setupContinue" class="auth-btn primary">Start using Wall4U</button>
+  </div>
+</div>
+
 <div class="app-frame">
 
   <!-- sticky header -->
@@ -60,6 +110,37 @@
       <div class="meta"><h2 id="detailCategoryTitle">Category</h2><p id="detailCategoryCount"></p></div>
     </div>
     <div id="catGrid"></div>
+  </main>
+
+  <!-- PROFILE VIEW : My Wall4U -->
+  <main class="view hidden" id="profileView">
+    <div class="prof-head">
+      <button class="backbtn" id="profileBack" aria-label="Back to home"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+      <h2>My Wall4U</h2>
+      <button class="hbtn" id="profileSettingsBtn" aria-label="Settings"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></button>
+    </div>
+    <div class="prof-id">
+      <div class="avatar avatar-lg" id="profileAvatar">W</div>
+      <div class="prof-meta">
+        <div class="prof-counts">
+          <div><b id="profFollowers">0</b><span>Followers</span></div>
+          <div><b id="profFollowing">0</b><span>Following</span></div>
+        </div>
+        <div class="prof-name-row"><h3 id="profileUsername">User</h3><span class="mode-badge" id="profileMode">Guest</span></div>
+        <button class="prof-edit" id="editProfileBtn">Edit profile</button>
+      </div>
+    </div>
+    <h3 class="prof-sec">Recent Activity</h3>
+    <div id="recentGrid" class="recent-grid"></div>
+    <h3 class="prof-sec">Your Content</h3>
+    <nav class="prof-list">
+      <button class="prof-row" id="profUploads"><span class="prof-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span><span><b>Uploads</b><small>Upload content and view your uploads</small></span><span class="prof-count" id="uploadsCount"></span></button>
+      <button class="prof-row" id="profDownloads"><span class="prof-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span><b>Downloads</b></span><span class="prof-count" id="downloadsCount"></span></button>
+      <button class="prof-row" id="profFavs"><span class="prof-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.7 0-3 .9-4 2-1-1.1-2.3-2-4-2A5.5 5.5 0 0 0 3 8.5c0 2.3 1.5 4.05 3 5.5v.5l5 4.5 5-4.5Z"/></svg></span><span><b>Favorites</b></span><span class="prof-count" id="favsCount"></span></button>
+      <button class="prof-row" id="profCollections"><span class="prof-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span><span><b>Collections</b></span><span class="prof-count" id="collectionsCount"></span></button>
+      <button class="prof-row" id="profPurchases"><span class="prof-ic"><span style="width:26px;height:26px;border-radius:50%;background:#f59e0b;color:#111;display:grid;place-items:center;font-weight:900;font-size:13px">Z</span></span><span><b>Purchases</b></span></button>
+    </nav>
+    <button class="set-reset" id="logoutBtn">Log out / switch account</button>
   </main>
 
   <!-- FULL-SCREEN PREVIEW MODAL : phone-wallpaper frame + in-category slider -->
@@ -131,6 +212,7 @@
       <button data-act="adjust"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="8" height="8" x="8" y="8" rx="1"/></svg></span> Adjust</button>
       <button data-act="zoom"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg></span> View Full Size</button>
       <button data-act="save"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> Save to Media Folder</button>
+      <button data-act="collect"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg></span> Add to Collection</button>
       <button data-act="share"><span class="sheet-ic"><svg class="ic-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></svg></span> Share</button>
     </nav>
   </div>
@@ -218,8 +300,12 @@
   <!-- TOAST -->
   <div id="toast"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg><span id="toastText">Done</span></div>
 
+  <!-- bottom-right profile avatar button -->
+  <button id="avatarBtn" class="avatar-fab" aria-label="My profile"><span id="avatarBtnLetter">W</span></button>
+  <input type="file" id="uploadInput" accept="image/*" multiple hidden>
+
 </div>
-<script src="app.js?v=20270106"></script>
+<script src="app.js?v=20270107"></script>
 <script>
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
